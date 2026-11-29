@@ -25,14 +25,14 @@ Everyone taking part in this project is expected to follow the [Code of Conduct]
 
 ## Ways to Contribute
 
-| You want to... | Do this |
-| :--- | :--- |
-| Ask a question or share an idea | Start a thread in [GitHub Discussions](https://github.com/v25group/exisjs/discussions). |
-| Report a bug | [Open an issue](https://github.com/v25group/exisjs/issues/new/choose) with the **Bug report** template. Include the ExisJS and Node.js versions and a minimal reproduction. |
-| Propose a feature | [Open an issue](https://github.com/v25group/exisjs/issues/new/choose) with the **Feature request** template and describe the problem it solves before writing code. |
-| Fix a bug or implement an agreed feature | Comment on the issue so others know you are working on it, then open a pull request. |
-| Improve the documentation | Edit the files in [`docs/`](./docs/) and open a pull request. Small fixes need no issue. |
-| Report a security vulnerability | **Do not open a public issue.** Follow [SECURITY.md](./SECURITY.md). |
+| You want to...                           | Do this                                                                                                                                                                     |
+| :--------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ask a question or share an idea          | Start a thread in [GitHub Discussions](https://github.com/v25group/exisjs/discussions).                                                                                     |
+| Report a bug                             | [Open an issue](https://github.com/v25group/exisjs/issues/new/choose) with the **Bug report** template. Include the ExisJS and Node.js versions and a minimal reproduction. |
+| Propose a feature                        | [Open an issue](https://github.com/v25group/exisjs/issues/new/choose) with the **Feature request** template and describe the problem it solves before writing code.         |
+| Fix a bug or implement an agreed feature | Comment on the issue so others know you are working on it, then open a pull request.                                                                                        |
+| Improve the documentation                | Edit the files in [`docs/`](./docs/) and open a pull request. Small fixes need no issue.                                                                                    |
+| Report a security vulnerability          | **Do not open a public issue.** Follow [SECURITY.md](./SECURITY.md).                                                                                                        |
 
 Search existing issues and discussions first; the problem may already be known or in progress.
 
@@ -59,29 +59,29 @@ npm test
 
 ### Repository Layout
 
-| Path | Contents |
-| :--- | :--- |
-| `packages/exisjs` | The framework: server, router, validator, DI, middleware, CLI, testing utilities |
-| `packages/create` | `create-exisjs`, the project scaffolder |
-| `packages/fetch` | `@exisjs/fetch`, the HTTP client |
-| `packages/*/tests` | Tests for each package |
-| `docs/content`, `docs/reference` | Guides and API reference (shipped inside the `exisjs` package) |
-| `examples/` | Example applications, checked by `npm run verify:examples` |
-| `bench/` | HTTP and micro-benchmarks, see [`bench/README.md`](./bench/README.md) |
-| `changelog/` | Release notes, one file per release |
+| Path                             | Contents                                                                         |
+| :------------------------------- | :------------------------------------------------------------------------------- |
+| `packages/exisjs`                | The framework: server, router, validator, DI, middleware, CLI, testing utilities |
+| `packages/create`                | `create-exisjs`, the project scaffolder                                          |
+| `packages/fetch`                 | `@exisjs/fetch`, the HTTP client                                                 |
+| `packages/*/tests`               | Tests for each package                                                           |
+| `docs/content`, `docs/reference` | Guides and API reference (shipped inside the `exisjs` package)                   |
+| `examples/`                      | Example applications, checked by `npm run verify:examples`                       |
+| `bench/`                         | HTTP and micro-benchmarks, see [`bench/README.md`](./bench/README.md)            |
+| `changelog/`                     | Release notes, one file per release                                              |
 
 ### Useful Scripts
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run build` | Compiles all packages into their `dist/` folders |
-| `npm test` | Runs every test in the monorepo |
-| `npm run test:watch` | Re-runs tests on change |
-| `npm run lint` | ESLint over sources, tests and benchmarks |
-| `npm run typecheck` | Type-checks sources, tests and benchmarks (tests run through `tsx`, which does not check types) |
-| `npm run verify:examples` | Type-checks, tests, builds and starts the examples and freshly scaffolded projects |
-| `npm run bench:quick` | Short HTTP benchmark, about 3 minutes |
-| `npm run bench:pipeline` | Per-request framework cost without the network |
+| Command                   | What it does                                                                                    |
+| :------------------------ | :---------------------------------------------------------------------------------------------- |
+| `npm run build`           | Compiles all packages into their `dist/` folders                                                |
+| `npm test`                | Runs every test in the monorepo                                                                 |
+| `npm run test:watch`      | Re-runs tests on change                                                                         |
+| `npm run lint`            | ESLint over sources, tests and benchmarks                                                       |
+| `npm run typecheck`       | Type-checks sources, tests and benchmarks (tests run through `tsx`, which does not check types) |
+| `npm run verify:examples` | Type-checks, tests, builds and starts the examples and freshly scaffolded projects              |
+| `npm run bench:quick`     | Short HTTP benchmark, about 3 minutes                                                           |
+| `npm run bench:pipeline`  | Per-request framework cost without the network                                                  |
 
 To run a single test file: `npx cross-env NODE_ENV=test tsx --test packages/exisjs/tests/router.test.ts`.
 
@@ -195,6 +195,35 @@ How:
 5. Commit, push to `main`, wait for CI, then tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 Pushing the tag runs the publish workflow, which builds, tests and publishes the packages to npm with provenance and creates the GitHub release from `changelog/**/vX.Y.Z.md`. The tag name must match the release notes filename. A published version cannot be republished; fix forward with a new patch release.
+
+### npm Trusted Publishing
+
+The publish workflow (`.github/workflows/publish.yml`) authenticates to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers): GitHub Actions proves which repository and workflow is running (OIDC, the `id-token: write` permission) and npm issues a short-lived token for that one publish. No npm token is stored in GitHub. The workflow pins npm 11.21.2 (trusted publishing needs npm 11.5.1 or newer and Node.js 22.14 or newer; the workflow uses Node.js 24).
+
+npm stops accepting tokens that bypass two-factor authentication for publishing in January 2027. Until trusted publishing is configured, the workflow falls back to the `NPM_TOKEN` repository secret if it is set and prints a warning.
+
+**One-time setup, done by a maintainer who owns the packages on npmjs.com.** Repeat steps 1 to 4 for each of the four packages: `exisjs`, `@exisjs/cli`, `create-exisjs` and `@exisjs/fetch`.
+
+1. Sign in to [npmjs.com](https://www.npmjs.com/) and open the package settings page: `https://www.npmjs.com/package/<package>/access` (for example `https://www.npmjs.com/package/@exisjs/cli/access`).
+2. In the **Trusted Publisher** section, choose **GitHub Actions**.
+3. Fill in exactly:
+
+   | Field                | Value                                                        |
+   | :------------------- | :----------------------------------------------------------- |
+   | Organization or user | `v25group`                                                   |
+   | Repository           | `exisjs`                                                     |
+   | Workflow filename    | `publish.yml`                                                |
+   | Environment name     | leave empty (the workflow does not use a GitHub environment) |
+
+4. Click **Set up connection** (or **Save**).
+
+Then, once for the repository:
+
+5. Release the next version by pushing its tag as usual. With the secret still set, npm already tries trusted publishing first; check the **Publish** steps in the workflow log succeed.
+6. In GitHub, delete the `NPM_TOKEN` secret (**Settings → Secrets and variables → Actions**). The **Configure npm authentication** step then logs "No NPM_TOKEN secret: publishing with npm trusted publishing (OIDC)".
+7. On npmjs.com, revoke the old automation token (**Access Tokens**), and on each package's **access** page set **Publishing access** to **Require two-factor authentication and disallow tokens**. Trusted publishing keeps working with this setting.
+
+If a publish fails with `E404` or `ENEEDAUTH` after the secret is gone, the trusted publisher for that package is missing or a field does not match: the workflow filename is case-sensitive and must be the file name only, not the path. Renaming `publish.yml` or adding a GitHub environment to the job requires updating the trusted publisher of all four packages.
 
 ## License
 
