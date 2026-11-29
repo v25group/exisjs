@@ -130,7 +130,9 @@ type QueryInput = ResolveInput<typeof ReportQuery> // what a client sends: modul
 `ResolveSchema` is the same as `ResolveOutput`. Validation reports every failing field, not only the first.
 
 > [!NOTE]
-> **Empty String Normalization**: When query parameters or form submissions supply empty strings `""` for fields marked `.optional()`, `.nullable()`, or `.nullish()`, ExisJS converts them to `undefined` or `null` before validation to avoid type conversion errors.
+> **Empty String Normalization**: When query parameters, route parameters or form submissions supply a blank string (`""` or only spaces) for a field marked `.optional()`, `.nullable()`, or `.nullish()`, ExisJS treats it as left out (`undefined`), or `null` when the field is only nullable. A JSON body keeps `""` as the value the client sent: in JSON, `""` is a real value, not a field left blank.
+>
+> Calling `schema.parse(value)` yourself applies the form rule; pass `schema.parse(value, { keepBlankStrings: true })` to keep blank strings. `tex.env()` treats `NAME=` in `.env` as left out.
 
 ---
 

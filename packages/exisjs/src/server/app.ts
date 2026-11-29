@@ -49,6 +49,7 @@ import { RequestHandler } from './request-handler'
 import { ControllerRegistrar } from '../router/controller-registrar'
 import { CronManager } from '../cron/manager'
 import { withTimeout } from '../database/lifecycle'
+import { resolveTrustProxySetting } from './helpers/ip'
 
 // Same-origin resources only, no plugins, cannot be framed. Pages that need
 // more (the /docs UI, the dev error page) send their own policy.
@@ -84,6 +85,25 @@ export class App<TRoutes extends Record<string, any> = {}> {
   }
   set onStartHook(cb) {
     this.pluginManager.onStartHook = cb
+  }
+
+  get onReadyHook() {
+    return this.pluginManager.onReadyHook
+  }
+  set onReadyHook(cb) {
+    this.pluginManager.onReadyHook = cb
+  }
+
+  /**
+   * The start order every entry point shares: `onStart`, then the databases
+   * registered so far connect, then `onReady`. Work that needs a connected
+   * database (indexes, cache warm-up) belongs in `onReady`.
+   */
+  async runStartHooks(): Promise<void> {
+    if (typeof this.onStartHook === 'function') await this.onStartHook(this)
+    const { DatabaseManager } = await import('../database/lifecycle')
+    if (DatabaseManager.size > 0) await DatabaseManager.connectAll(this.log)
+    if (typeof this.onReadyHook === 'function') await this.onReadyHook(this)
   }
 
   get onCloseHook() {
@@ -129,6 +149,7 @@ export class App<TRoutes extends Record<string, any> = {}> {
   constructor(options: ExisConfig = {}) {
     this.explicitOptions = options
     this.options = mergeConfig(defaultConfig, options)
+    this.options.trustProxy = resolveTrustProxySetting(options.trustProxy).value
     this.router = new Router()
     this.ensureLogger()
 
@@ -820,6 +841,10 @@ export class App<TRoutes extends Record<string, any> = {}> {
       // File config takes precedence over defaults, but explicit options take highest precedence
       this.options = mergeConfig(defaultConfig, fileConfig)
       this.options = mergeConfig(this.options, this.explicitOptions)
+      const trust = resolveTrustProxySetting(
+        this.explicitOptions.trustProxy ?? fileConfig.trustProxy
+      )
+      this.options.trustProxy = trust.value
 
       // Recreate logger now that the user's config has been loaded
       this._loggerCreated = false
@@ -830,7 +855,25 @@ export class App<TRoutes extends Record<string, any> = {}> {
 
       this._configLoaded = true
 
-      if (this.options.env === 'development') {
+      // Said once per `exisjs dev` session, not on every reload
+      if (!process.env.__EXIS_IS_RESTART) {
+        if (trust.fromEnv) {
+          this.log.info(
+            `trustProxy: ${JSON.stringify(trust.value)} (from ${trust.fromEnv})`
+          )
+        } else if (trust.ignoredEnv) {
+          this.log.warn(
+            `${trust.ignoredEnv} is set, but exis.config sets trustProxy to ${JSON.stringify(trust.value)}; ${trust.ignoredEnv} is ignored.`
+          )
+        }
+      }
+
+      // `exisjs dev` picks the port once for the whole session and passes it
+      // in PORT, so a reload never moves the app to another port
+      if (
+        this.options.env === 'development' &&
+        !process.env.__EXIS_DEV_SERVER
+      ) {
         const { getAvailablePort } = await import('../utils/port')
         const requestedPort = this.options.port || 3000
         const host = this.options.host || '0.0.0.0'
@@ -841,14 +884,6 @@ export class App<TRoutes extends Record<string, any> = {}> {
           )
         }
         this.options.port = availablePort
-      }
-
-      if (
-        (process.env.__EXIS_DEV_SERVER || process.env.__EXIS_CLI) &&
-        !process.env.__EXIS_REPL &&
-        !process.env.__EXIS_TEST
-      ) {
-        await this._printStartupBanner()
       }
     }
 

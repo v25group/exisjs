@@ -427,3 +427,23 @@ ExisJS handles uncaught non-operational errors (such as unexpected `TypeError` o
 - **Development (`NODE_ENV !== 'production'`)**:
   - For JSON clients (`Accept: application/json`): Returns the error message and complete stack trace in the JSON envelope.
   - For browser clients (`Accept: text/html`): Renders an interactive diagnostic error overlay with visual code frames and file locations.
+
+### What the terminal shows when something fails
+
+```
+✗ [exis] Database connection failed
+    [ExisJS Database] Failed to connect database "mongo": connect ECONNREFUSED 127.0.0.1:27017
+    Caused by: connect ECONNREFUSED 127.0.0.1:27017
+
+    … 4 frames in mongodb
+    … 1 frame in node
+
+    Hint: The database at 127.0.0.1:27017 can't be reached. Check that it is running and that the address in .env is right.
+```
+
+- **The location is always your own code.** The code frame is the first stack frame in your app's files. A frame inside `node_modules` (any package, ExisJS included) or Node.js itself is never shown as where the mistake is. When your code isn't on the stack at all, there is no code frame: the stack is shown with library frames folded, as above. `DEBUG=exis` shows every frame.
+- **The cause comes with it.** Each `error.cause` is printed under the message, and the location is taken from the cause when the error itself was thrown inside a library.
+- **A layout mistake names the file or folder to fix**, such as `Route Configuration Error in src/http/v1/platform/`, not the framework line that found it.
+- **Known failures carry a hint**: a database that can't be reached (with its host and port), a connection string that isn't one, a port in use, a missing module or environment variable.
+- **Passwords in connection strings are hidden** (`mongodb://app:****@db`).
+- **In production** (`exisjs start`), a server that fails to start writes the same title, message, causes and hint as one JSON log line, without colours or source code.

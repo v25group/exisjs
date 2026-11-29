@@ -597,6 +597,14 @@ export function compileFields(
   )
 }
 
+/**
+ * Whether a blank string in an optional field stays a value. Off by default:
+ * in a query string, a form or an environment variable a blank field means
+ * "left out". A JSON body can say `""` on purpose, so the router turns this
+ * on while it validates one. Set only for one synchronous parse.
+ */
+export const blankStrings = { keep: false }
+
 export function compileObject(
   schema: Record<string, string>,
   strict: boolean,
@@ -623,6 +631,7 @@ export function compileObject(
 
         // A blank form field counts as left out (or null when only nullable)
         if (
+          !blankStrings.keep &&
           (field.optional || field.nullable) &&
           typeof value === 'string' &&
           value.trim() === ''

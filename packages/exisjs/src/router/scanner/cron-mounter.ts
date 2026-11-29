@@ -132,6 +132,11 @@ export async function mountCronJobs(
 /**
  * Mounts cron jobs from pre-loaded module entries (used by both filesystem discovery and manifest boot).
  */
+/** Listed when `exisjs dev` starts; a reload mounts the same jobs again, so it stays quiet */
+function logMounted(app: App, message: string): void {
+  if (!process.env.__EXIS_IS_RESTART) app.log.info(message)
+}
+
 export function mountCronJobsFromEntries(
   entries: CronFileEntry[],
   app: App
@@ -188,7 +193,8 @@ export function mountCronJobsFromEntries(
             const scheduleDisplay =
               item.options.schedule ||
               (item.options.interval ? `${item.options.interval}ms` : 'custom')
-            app.log.info(
+            logMounted(
+              app,
               `Mounted cron "${jobName}" (${scheduleDisplay}) -> ${relFile}`
             )
             continue
@@ -232,7 +238,8 @@ export function mountCronJobsFromEntries(
                   (jobMeta.options.interval
                     ? `${jobMeta.options.interval}ms`
                     : 'custom')
-                app.log.info(
+                logMounted(
+                  app,
                   `Mounted cron "${jobName}" (${scheduleDisplay}) -> ${relFile}`
                 )
               }

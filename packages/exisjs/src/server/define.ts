@@ -3,6 +3,8 @@ import type { ExisConfig } from '../types'
 
 export interface ExisAppOptions extends ExisConfig {
   onStart?: (app: App) => void | Promise<void>
+  /** After onStart and after the databases connect, before the port opens */
+  onReady?: (app: App) => void | Promise<void>
   onClose?: (app: App) => void | Promise<void>
 }
 
@@ -21,22 +23,16 @@ export class ExisAppDefinition {
     if (this.options.onStart) {
       app.onStartHook = this.options.onStart
     }
+    if (this.options.onReady) {
+      app.onReadyHook = this.options.onReady
+    }
     if (this.options.onClose) {
       app.onCloseHook = this.options.onClose
     }
 
     setActiveAppInstance(app)
     await app.create()
-
-    if (typeof app.onStartHook === 'function') {
-      await app.onStartHook(app)
-    }
-
-    // Auto-connect any databases registered in onStartHook
-    const { DatabaseManager } = await import('../database/lifecycle')
-    if (DatabaseManager.size > 0) {
-      await DatabaseManager.connectAll(app.log)
-    }
+    await app.runStartHooks()
 
     return app
   }

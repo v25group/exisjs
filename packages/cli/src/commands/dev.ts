@@ -183,6 +183,8 @@ interface DevOptions {
   entry?: string
   /** Start even if another dev server appears to use the same port */
   force?: boolean
+  /** Stop when the port is taken instead of using the next free one */
+  strictPort?: boolean
   _disableWatch?: boolean
 }
 
@@ -212,7 +214,8 @@ const CHANGE_VERBS: Record<string, string> = {
 export function describeChanges(changes: [string, string][]): string {
   if (changes.length === 0) return 'file changes'
   const [[first, firstEvent], ...rest] = changes
-  let out = `${first} ${CHANGE_VERBS[firstEvent] ?? firstEvent}`
+  // One spelling on every OS: src/http/route.ts, as in the rest of the output
+  let out = `${first.replace(/\\/g, '/')} ${CHANGE_VERBS[firstEvent] ?? firstEvent}`
   if (rest.length > 0) {
     const counts = new Map<string, number>()
     for (const [, e] of rest) {
@@ -277,14 +280,37 @@ export function findPortOwner(port: number): number | null {
   }
 }
 
+/** The program's name for a PID (`node.exe`, `mongod`), or null. */
+export function processName(pid: number): string | null {
+  try {
+    if (process.platform === 'win32') {
+      const out = spawnSync(
+        'tasklist',
+        ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+        { encoding: 'utf8' }
+      ).stdout
+      const m = /^"([^"]+)"/.exec(String(out).trim())
+      return m ? m[1] : null
+    }
+    const out = spawnSync('ps', ['-p', String(pid), '-o', 'comm='], {
+      encoding: 'utf8',
+    }).stdout
+    const name = String(out).trim()
+    return name ? path.basename(name) : null
+  } catch {
+    return null
+  }
+}
+
 /** Says who holds the port, so our own processes and another program can be told apart. */
-function describePortOwner(port: number, previousAppPid: number | null) {
+export function describePortOwner(port: number, previousAppPid: number | null) {
   const pid = findPortOwner(port)
   if (pid === null) return 'owner unknown'
   if (pid === process.pid) return "this dev server's error page"
   if (pid === previousAppPid)
     return `the previous app process, PID ${pid}, still stopping`
-  return `PID ${pid}, another program`
+  const name = processName(pid)
+  return `PID ${pid}${name ? ` ${name}` : ''}, another program`
 }
 
 /**
@@ -399,17 +425,16 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
     10
   )
 
-  function findAvailablePort(port: number): Promise<number> {
-    return new Promise((resolve) => {
-      const server = net.createServer()
-      server.listen(port, () => {
-        server.once('close', () => resolve(port))
-        server.close()
-      })
-      server.on('error', () => {
-        resolve(findAvailablePort(port + 1))
-      })
-    })
+  // The address the app itself binds (ExisJS's default is 0.0.0.0). A probe
+  // without a host binds IPv6 `::`, which Windows allows even while another
+  // program holds 0.0.0.0 on the same port, so it found taken ports free
+  const bindHost =
+    options.host || process.env.HOST || userConfig.host || '0.0.0.0'
+  async function findAvailablePort(port: number): Promise<number> {
+    for (let p = port; p < port + 50; p++) {
+      if ((await canListen(p, bindHost)) && findPortOwner(p) === null) return p
+    }
+    return port
   }
 
   // 1. One dev server per port: a second instance on another port (for
@@ -423,7 +448,23 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
     process.exit(1)
   }
 
+  // Chosen once for the session: the app process uses PORT as given, so a
+  // reload never moves it to another port
   const actualPort = await findAvailablePort(startPort)
+  if (actualPort !== startPort) {
+    const owner = describePortOwner(startPort, null)
+    if (options.strictPort || userConfig.dev?.strictPort) {
+      error(
+        `Port ${startPort} is already in use (${owner}). Stop that program, or start on another port with --port.`
+      )
+      process.exit(1)
+    }
+    warn(
+      `Port ${startPort} is in use (${owner}), so this session uses port ${actualPort}. ` +
+        'Anything pointed at the old port reaches that program instead. ' +
+        'To stop instead, pass --strict-port or set dev.strictPort: true.'
+    )
+  }
   if (!fs.existsSync(exisDir)) fs.mkdirSync(exisDir, { recursive: true })
   fs.writeFileSync(
     pidFile,
@@ -643,8 +684,14 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
   }
 
   let fallbackMessage = ''
+  /** What the error page shows: the app crashed, or the code doesn't compile */
+  let fallbackKind: 'crash' | 'build' = 'build'
 
-  function startFallbackServer(errorMessage: string, customPort?: number) {
+  function startFallbackServer(
+    errorMessage: string,
+    kind: 'crash' | 'build' = 'build',
+    customPort?: number
+  ) {
     // While the app runs it owns the port: a fallback started now would take
     // the port the moment the app restarts, and the new app process then
     // fails with "port already in use" (B54)
@@ -654,6 +701,7 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
       new RegExp(String.fromCharCode(27) + '\\[[0-9;]*[A-Za-z]', 'g'),
       ''
     )
+    fallbackKind = kind
     // Already serving: it shows the new message from the next request
     if (fallbackServer) return
     const port =
@@ -689,7 +737,7 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Build Error | Exis</title>
+  <title>${fallbackKind === 'crash' ? 'App crashed' : 'Build Error'} | Exis</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #fcebeb; color: #333; margin: 0; padding: 40px; }
     .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 10px 25px rgba(200, 0, 0, 0.1); border-left: 6px solid #e53e3e; }
@@ -699,7 +747,7 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
 </head>
 <body>
   <div class="container">
-    <h1>Build/Syntax Error</h1>
+    <h1>${fallbackKind === 'crash' ? 'The app crashed' : 'Build/Syntax Error'}</h1>
     <div class="code-block">${plainMessage.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
   </div>
 </body>
@@ -713,7 +761,7 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
     server
       .listen(port, host, () => {
         console.log(
-          `\n${c.red}[exis] Serving build error on port ${port}${c.reset}`
+          `\n${c.red}[exis] Serving the ${fallbackKind === 'crash' ? 'crash' : 'build error'} page on port ${port} until the next change${c.reset}`
         )
       })
       .on('error', () => {
@@ -849,17 +897,14 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
       return
     }
     isRestarting = true
-    const previousPid = child?.pid ?? null
     await closeFallbackServer()
 
     await killChildGracefully()
 
-    // An old process can hold the port for a moment after it exits
-    if (!(await waitForPortFree(actualPort, appHost, RELOAD_TIMEOUT_MS))) {
-      warn(
-        `Port ${actualPort} is still in use (${describePortOwner(actualPort, previousPid)}); starting anyway.`
-      )
-    }
+    // An old process can hold the port for a moment after it exits. If it is
+    // still taken, the app's own start fails and is retried below, naming the
+    // program that holds it; the port itself never changes
+    await waitForPortFree(actualPort, appHost, RELOAD_TIMEOUT_MS)
 
     child = spawn(runner!.bin, [...runner!.args, startServerPath], {
       cwd,
@@ -936,7 +981,8 @@ export async function devCommand(options: DevOptions = {}): Promise<void> {
         writeDevStatus()
         // Start the fallback server so the browser doesn't hang or get "Connection Refused"
         startFallbackServer(
-          stderrBuffer || 'Process crashed with no error output.'
+          stderrBuffer || 'Process crashed with no error output.',
+          'crash'
         )
       }
     })

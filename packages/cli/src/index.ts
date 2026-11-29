@@ -26,6 +26,10 @@ program
   .option('-H, --host <host>', 'Host to bind to')
   .option('-e, --entry <file>', 'Custom entry file path')
   .option('--force', 'Start even if a dev server for this port is running')
+  .option(
+    '--strict-port',
+    'Stop if the port is taken, instead of using the next free one'
+  )
   .action(async (options) => {
     await devCommand(options)
   })

@@ -54,7 +54,7 @@ export {
   type PaginatedResult,
   type ValidationErrorDescriptor,
 } from './tex'
-export type { SafeParseResult } from './engine'
+export type { SafeParseResult, ParseOptions } from './engine'
 export { TexType } from './tex-types'
 export type {
   TexDefaultValue,

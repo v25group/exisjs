@@ -218,9 +218,12 @@ Choose the value that matches your deployment:
 | `N` (number) | The `N` closest hops, counting the socket peer. With `X-Forwarded-For: a, b` and `trustProxy: 1`, `req.ip` is `b`, the address your proxy saw. Values a client prepends are ignored. | You run behind a known number of proxies |
 | `'cloudflare'` | `CF-Connecting-IP`, only when the request came from a [Cloudflare address](https://www.cloudflare.com/ips/): directly, or through a proxy on a private address (Traefik, nginx) whose last `X-Forwarded-For` hop is Cloudflare. Otherwise the socket address | The app is behind Cloudflare (proxied) |
 | `{ header: 'x-real-ip' }` | That one header, else the socket address | Your own proxy sets a header such as `X-Real-IP` |
+| `{ hops: 1, from: 'loopback' }` | Like `hops: N`, but only when the request comes from one of the `from` addresses: `'loopback'`, `'private'` (loopback and private networks), or a list such as `['10.0.0.0/8', '192.0.2.5']`. Any other caller gets its own socket address, whatever headers it sends. `from` also works with `{ header }` | The app listens on a public interface, so a firewall slip would let clients reach it directly |
 | `true` | Every hop: `CF-Connecting-IP`, else the left-most `X-Forwarded-For` entry | Every request passes through a proxy that overwrites these headers |
 
-> **Warning:** with `trustProxy: true`, any client that can reach the app directly can set these headers and spoof `req.ip`, and with it rate limits and IP filters. Prefer a hop count or `'cloudflare'`. In every mode, a firewall should only let the proxy reach the app.
+> **Warning:** with `trustProxy: true`, any client that can reach the app directly can set these headers and spoof `req.ip`, and with it rate limits and IP filters. Prefer a hop count or `'cloudflare'`. A plain hop count also trusts whoever connects, so if the port can be reached without the proxy, add `from`. In every mode, a firewall should only let the proxy reach the app.
+
+**From the environment.** When `exis.config.ts` doesn't set `trustProxy`, ExisJS reads `EXIS_TRUST_PROXY`, then `TRUST_PROXY`. Only a number of proxies, `cloudflare`, or `false`/`0` are accepted: `TRUST_PROXY=true` stops the start with an error, because it would let any client choose its own `req.ip`. A value set in the config always wins, and the app logs a warning when the environment says something different. The value taken from the environment is logged once at start, for example `trustProxy: 1 (from TRUST_PROXY)`.
 
 `True-Client-IP`, `X-Real-IP` and `X-Client-IP` are never read unless named with `{ header }`, because any client can send them.
 

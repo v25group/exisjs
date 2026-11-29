@@ -12,6 +12,7 @@ import {
 } from '../validator/tex'
 import { createLogger, isLogger } from '../utils/logger'
 import { acceptsEncoding, fileETag } from '../server/helpers/conditional'
+import { isJsonMediaType, mediaTypeOf } from '../server/helpers/media-type'
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
@@ -541,7 +542,14 @@ export function validate(schema: ValidateSchema): Handler {
   const handler: Handler = async (req, res, next) => {
     try {
       if (schema.body) {
-        req.body = schema.body.parse(req.body)
+        // In JSON "" is a value the client chose; in a form, a field left blank
+        const type = mediaTypeOf(req.headers['content-type'] as string)
+        req.body = schema.body.parse(
+          req.body,
+          type === '' || isJsonMediaType(type)
+            ? { keepBlankStrings: true }
+            : undefined
+        )
       }
       if (schema.query) {
         req.query = schema.query.parse(req.query) as Record<string, string>

@@ -8,7 +8,14 @@ export const ROUTE_CONFLICT = 'ROUTE_CONFLICT'
 export class RouteConflictError extends Error {
   readonly code = ROUTE_CONFLICT
 
-  constructor(message: string) {
+  /**
+   * @param appFile the app's own file or folder the mistake is in, shown as
+   *   the error's location instead of the framework line that found it
+   */
+  constructor(
+    message: string,
+    readonly appFile?: string
+  ) {
     super(`[ExisJS] ${message}`)
     this.name = 'RouteConflictError'
   }
@@ -45,7 +52,8 @@ function assertOnePerFolder(
   throw new RouteConflictError(
     `A folder can only hold one ${kind} file.\n\n` +
       `${described.join('\n\n')}\n\n` +
-      `Fix: ${fix}`
+      `Fix: ${fix}`,
+    relative(path.dirname(clashes[0][0])) + '/'
   )
 }
 
@@ -118,6 +126,7 @@ export function assertNoRouteConflicts(
   throw new RouteConflictError(
     `The same method and path is registered more than once.\n\n` +
       `${described.join('\n\n')}\n\n` +
-      `Fix: Keep one of them, or give each its own path.`
+      `Fix: Keep one of them, or give each its own path.`,
+    conflicts[0].find((r) => r.sourceFile)?.sourceFile
   )
 }

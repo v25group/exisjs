@@ -11,6 +11,8 @@ import {
   findPortOwner,
   isClosedChannelError,
   modifiedSince,
+  processName,
+  describePortOwner,
   shouldReloadOnFile,
   waitForPortFree,
   watchIgnore,
@@ -140,6 +142,12 @@ describe('exisjs dev: changes that are not changes', () => {
         ['src/c.ts', 'unlink'],
       ])
     ).toBe('src/a.ts added (+2 other files: 1 changed, 1 deleted)')
+    // One spelling on every OS
+    expect(
+      describeChanges([
+        [['src', 'http', 'route.ts'].join(String.fromCharCode(92)), 'change'],
+      ])
+    ).toBe('src/http/route.ts changed')
   })
 })
 
@@ -164,6 +172,22 @@ describe('exisjs dev: restarts and the port', () => {
     server.close()
     // netstat or lsof may be missing on a CI image; when found, it's us
     if (owner !== null) expect(owner).toBe(process.pid)
+  })
+
+  // B65: "PID 18436, another program" didn't say which program
+  it('names the program holding the port', async () => {
+    const name = processName(process.pid)
+    // tasklist or ps may be missing on a CI image
+    if (name !== null) expect(name.toLowerCase()).toMatch(/node/)
+
+    const server = net.createServer()
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const port = (server.address() as net.AddressInfo).port
+    const described = describePortOwner(port, null)
+    server.close()
+    if (findPortOwner(port) !== null || described !== 'owner unknown') {
+      expect(described).toMatch(/this dev server|PID \d+/)
+    }
   })
 
   it('writes restarts and errors to dev-status.json for other tools', () => {

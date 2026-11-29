@@ -126,12 +126,12 @@ function compileValidator(
   router: Router<any>,
   validator: any,
   httpPart: string
-): ((val: any) => any) | null {
+): ((val: any, options?: { keepBlankStrings?: boolean }) => any) | null {
   if (router.validatorCompiler) {
     return router.validatorCompiler({ schema: validator, httpPart })
   }
   if (typeof validator.parse === 'function') {
-    return (val) => validator.parse(val)
+    return (val, options) => validator.parse(val, options)
   }
   return null
 }
@@ -248,11 +248,16 @@ export class Router<TRoutes extends Record<string, any> = {}> {
 
     if (schema?.body) {
       const bodyValidator: any = schema.body
-      let compiledBody: ((val: any) => any) | null | undefined
+      let compiledBody:
+        | ((val: any, options?: { keepBlankStrings?: boolean }) => any)
+        | null
+        | undefined
       beforeHandler.unshift(async (req, res, next) => {
         let body: any
         try {
           const mediaType = mediaTypeOf(req.header('content-type'))
+          // In JSON "" is a value the client chose; in a form, a field left blank
+          const isJson = mediaType === '' || isJsonMediaType(mediaType)
           if (req.body !== undefined) {
             body = req.body
           } else if (mediaType === FORM_URLENCODED || mediaType === MULTIPART) {
@@ -273,7 +278,10 @@ export class Router<TRoutes extends Record<string, any> = {}> {
             compiledBody = compileValidator(this, bodyValidator, 'body')
           }
           req.body = compiledBody
-            ? compiledBody(body)
+            ? compiledBody(
+                body,
+                isJson ? { keepBlankStrings: true } : undefined
+              )
             : await runPipeTransform(bodyValidator, body, 'body')
           next()
         } catch (err: any) {

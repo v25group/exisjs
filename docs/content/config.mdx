@@ -139,7 +139,7 @@ export default defineConfig({
 | `ssl` | `{ key: string \| Buffer, cert: string \| Buffer }` | `undefined` | SSL certificate credentials for native HTTPS. |
 | `http2` | `boolean` | `true` | Enables HTTP/2 (active when SSL is configured). |
 | `redirectHttp` | `boolean \| number` | `false` | Automatically redirects plaintext HTTP traffic to HTTPS. |
-| `trustProxy` | `boolean \| number \| 'cloudflare' \| { header }` | `false` | Trust proxy headers. A number `N` trusts the N closest hops, counting the socket peer; `'cloudflare'` trusts `CF-Connecting-IP` from Cloudflare addresses only; `{ header }` reads one named header; `true` trusts every hop. See [Proxy & IP Address Resolution](/docs/requests#proxy--ip-address-resolution). |
+| `trustProxy` | `boolean \| number \| 'cloudflare' \| { header, from? } \| { hops?, from }` | `false` | Trust proxy headers. A number `N` trusts the N closest hops, counting the socket peer; `'cloudflare'` trusts `CF-Connecting-IP` from Cloudflare addresses only; `{ header }` reads one named header; `from` (`'loopback'`, `'private'` or a list of addresses and ranges) trusts the headers only from those peers; `true` trusts every hop. Set here, it always wins over `TRUST_PROXY` in the environment, which never accepts `true`. See [Proxy & IP Address Resolution](/docs/requests#proxy--ip-address-resolution). |
 | `keepAlive` | `boolean \| KeepAliveConfig` | `false` | Configures socket keep-alive (`timeoutMs`, `headersTimeoutMs`, `maxRequests`). |
 
 ### Middleware Defaults & Security
@@ -221,7 +221,8 @@ export default defineConfig({
   dev: {
     usePolling: false, // The default. Set to true for network drives, WSL mounts and Docker volumes
     interval: 100,
-    lazyRoutes: true // false loads every route at startup, as in production
+    lazyRoutes: true, // false loads every route at startup, as in production
+    strictPort: false // true: stop if the port is taken, instead of using the next free one
   }
 })
 ```
@@ -233,7 +234,7 @@ ExisJS automatically excludes build output and temp folders from triggering watc
 - **At the project root only**: `dist`, `build`, `out`, `test`, `tests`, `coverage`, `downloads`, `storage`, `uploads`, `logs`, `data`, `fixtures`, `reports`, `artifacts`, `public`. A source folder with one of these names, such as `src/http/api/reports`, still reloads.
 - **Files**: `.log`, `.sqlite`, `.db`, images, media, archives, documents, `.csv`, `.md`, `package-lock.json`, `*.d.ts`.
 
-Every reload prints the file and what happened to it, for example `reloading: src/http/api/reports/service.ts changed`. With polling on, a file whose modification time is older than the start of `exisjs dev` doesn't count as changed.
+Every reload prints the file and what happened to it, for example `reloading: src/http/api/reports/service.ts changed`, then `restarted in 320 ms`. The start banner, the port and the list of cron jobs are printed once, when `exisjs dev` starts, not on every reload. With polling on, a file whose modification time is older than the start of `exisjs dev` doesn't count as changed.
 
 ### Server status for other tools
 

@@ -19,6 +19,7 @@
 import {
   RuleError,
   EMAIL,
+  blankStrings,
   PATTERN_FAILED,
   coerceArrayInput,
   coerceBoolean,
@@ -100,7 +101,7 @@ class Generator {
       // A blank form field counts as left out (or null when only nullable)
       if (rule.optional || rule.nullable) {
         const blank = rule.nullable && !rule.optional ? 'null' : 'undefined'
-        body += `if(typeof ${v}==="string"&&${v}.trim()==="")${v}=${blank};`
+        body += `if(!K.keep&&typeof ${v}==="string"&&${v}.trim()==="")${v}=${blank};`
       }
       if (hasDefault) {
         const missing = rule.nullable
@@ -320,6 +321,7 @@ function generate(
     'D',
     'B',
     'R',
+    'K',
     body
   )
   return factory(
@@ -332,7 +334,8 @@ function generate(
     coerceArrayInput,
     dedupeItems,
     coerceBoolean,
-    resolveDefault
+    resolveDefault,
+    blankStrings
   )
 }
 

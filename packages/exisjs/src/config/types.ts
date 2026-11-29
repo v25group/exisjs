@@ -142,6 +142,12 @@ export interface DevConfig {
    * to load every route at startup, as `exisjs start` does.
    */
   lazyRoutes?: boolean
+  /**
+   * When the port is taken at start, stop with an error that names the
+   * program holding it, instead of using the next free port (default `false`).
+   * Either way the port never changes on a reload.
+   */
+  strictPort?: boolean
 }
 
 export interface ExisConfig {

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Type | Key Highlights | Detailed Notes |
 | :--- | :--- | :--- | :--- | :--- |
+| **`v0.11.0`** | Unreleased | Minor: Security, Errors & DX | `TRUST_PROXY=true` no longer overrides the config and trusts every hop; `trustProxy: { hops, from }`; a route can't list a middleware its boundary exports (it ran for sibling folders); a JSON body keeps `""`; `onReady(app)` after databases connect; errors point at the app's own code, name database failures and print the cause; `exisjs dev` keeps one port, prints "ready" once the port is bound, and reloads quietly; `~` ranges between `exisjs` and `@exisjs/cli` | [**Read v0.11.0 Notes →**](./changelog/v0.11/v0.11.0.md) |
 | **`v0.10.3`** | 2026-11-13 | Patch: Bug Fixes & Security | `requestTimeout` (60 s) cuts off slow request bodies on Node.js, uWS and Bun; `inject()` returns `set-cookie` as an array; cron jobs more than 24.8 days away no longer run in a loop; monthly, yearly and weekly jobs no longer skip a period; failed jobs log their error; `exisjs dev` no longer restarts right after starting on Windows, reloads source folders named `reports` or `uploads`, waits for the port on restart, and writes errors to `dev-status.json` | [**Read v0.10.3 Notes →**](./changelog/v0.10/v0.10.3.md) |
 | **`v0.10.2`** | 2026-11-03 | Patch: Security & Bug Fixes | **Security audit:** CORS off until set, Bun crash and address fixes, `serveStatic` hides dotfiles, `ipFilter` applies IPv6 rules, errors stop showing internals, exact `Content-Type` matching, uWS crash and body limit fixes; Route and boundary files must be named exactly; two route files in a folder, two boundaries in a folder, or the same method and path twice stop the start and name the files; `exisjs routes` reports conflicts instead of hiding them; every error class takes a domain code; `tex.objectId()`; `api.browser()`, `auditRoutes()` and `exisjs routes --audit` | [**Read v0.10.2 Notes →**](./changelog/v0.10/v0.10.2.md) |
 | **`v0.10.1`** | 2026-10-23 | Patch: Bug Fixes & Security | Compressed responses no longer sent as `204` with no body; `hpp()` keeps JSON arrays; one copy of each module in tests; `exisjs test` fails a file that doesn't exit; access checked before validation; `trustProxy: 'cloudflare'`; CSRF behind proxies; one rule for databases that can't connect (`required`); exact `ExisUser` types; `start` runs `node .exis/server/main.js` | [**Read v0.10.1 Notes →**](./changelog/v0.10/v0.10.1.md) |
@@ -41,6 +42,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | **`v0.7.0`** | 2026-09-06 | Major Architecture | Monorepo decoupling, `boundary.ts` pipeline, native Rust `tex` validator | [**Read v0.7.0 Notes →**](./changelog/v0.7/v0.7.0.md) |
 
 ---
+
+## Unreleased: [0.11.0]
+
+> **Upgrade if you set `TRUST_PROXY` or `EXIS_TRUST_PROXY`, or a `boundary.ts` exports a middleware that one route file imports.** `TRUST_PROXY=true` overrode `trustProxy` in the config and let any client choose its own `req.ip`; an exported boundary middleware ran for sibling folders too. Both now stop the start with the fix. Details in [**`changelog/v0.11/v0.11.0.md`**](./changelog/v0.11/v0.11.0.md).
+
+### Behaviour changes
+- `TRUST_PROXY` / `EXIS_TRUST_PROXY` accept only a number, `cloudflare` or `false`; `true` stops the start. The config always wins.
+- A route listing a middleware that its `boundary.ts` exports stops the start.
+- A JSON body keeps `""` in optional fields; query strings, forms and `tex.env()` still treat a blank field as left out.
+- `exisjs dev` chooses the port once per session (`--strict-port` to stop instead); a reload prints only the reload line and `restarted in`; "ready" prints once the port is bound.
+- `exisjs start` writes a failed start as one JSON log line.
+
+### Added
+- `onReady(app)`: after `onStart` and the database connect, before the port opens.
+- `trustProxy: { hops, from }` and `from` on `{ header }`.
+- `dev.strictPort`, `exisjs dev --strict-port`, `parse(value, { keepBlankStrings })`.
+
+### Fixed
+- Security: `TRUST_PROXY=true` trusted every hop over the config; a numeric `trustProxy` trusted direct callers; a boundary export ran for sibling folders; passwords in connection strings are hidden in errors.
+- Errors: the location is the app's own code, never `node_modules` or ExisJS; database failures are titled, with their cause and a hint; layout errors name the app's folder; "build error" after a runtime crash.
+- `exisjs dev`: moved to another port on every reload; reported a taken port free on Windows; said ready before starting; repeated the banner and cron list on every reload.
+- Packaging: upgrading `exisjs` and the CLI one at a time warned `ERESOLVE`.
 
 ## Current Release: [0.10.3] - 2026-11-13
 

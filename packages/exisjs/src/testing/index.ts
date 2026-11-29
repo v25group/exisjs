@@ -231,6 +231,9 @@ export function createTestContext(
         await serverInstance.onStart(instance)
       }
     }
+    if (typeof serverInstance.onReady === 'function') {
+      instance.onReadyHook = () => serverInstance.onReady(instance)
+    }
 
     instance.onCloseHook = async () => {
       if (typeof serverInstance.onClose === 'function') {
@@ -246,7 +249,9 @@ export function createTestContext(
   })
 
   before(async () => {
-    if (typeof (app as any).boot === 'function') {
+    // boot() already runs onStart, the database connect and onReady
+    const booted = typeof (app as any).boot === 'function'
+    if (booted) {
       // Share one boot with the request client (it reads _bootPromise), so
       // the app is created once and the instance closed below is the one used
       const definition = app as any
@@ -272,6 +277,9 @@ export function createTestContext(
     const { DatabaseManager } = await import('../database/lifecycle')
     if (DatabaseManager.size > 0) {
       await DatabaseManager.connectAll(app?.log)
+    }
+    if (!booted && typeof app?.onReadyHook === 'function') {
+      await app.onReadyHook(app)
     }
 
     // Wait for Mongoose to finish connecting to prevent node:test race conditions

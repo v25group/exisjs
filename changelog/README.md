@@ -7,6 +7,8 @@ This directory contains the detailed release notes for every version of ExisJS, 
 ```text
 changelog/
 ├── README.md               # This navigation guide
+├── v0.11/                  # 0.11.x Release Series
+│   └── v0.11.0.md          # Unreleased: trustProxy from the environment, boundary exports, errors that point at the app, onReady, quiet dev reloads
 ├── v0.10/                  # 0.10.x Release Series
 │   ├── v0.10.3.md          # Cron long delays and skipped periods, dev server reloads, requestTimeout
 │   ├── v0.10.2.md          # Security audit fixes, exact route and boundary file names, route conflicts stop the start
@@ -46,5 +48,6 @@ changelog/
 ## Quick Links
 
 - [Latest Release (v0.10.3)](./v0.10/v0.10.3.md)
+- [Next Release (v0.11.0, unreleased)](./v0.11/v0.11.0.md)
 - [Root Changelog](../CHANGELOG.md)
 - [Documentation](../docs/)

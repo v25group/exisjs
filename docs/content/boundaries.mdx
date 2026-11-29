@@ -35,6 +35,9 @@ A `boundary.ts` consists of two distinct components:
 
 Export `config = defineBoundary(...)`, named middleware functions `(req, res, next)`, and optionally a default export `(ctx, next)` as a request wrapper:
 
+> [!IMPORTANT]
+> **Every exported function with three parameters `(req, res, next)` runs for every route in the folder and all its sub-folders.** Don't export a middleware from `boundary.ts` just to import it into one route file: it would run for the sibling folders too. Put a middleware meant for some routes in its own file (for example `src/http/admin/require-owner.ts`). If a route lists a function that its boundary also exports, the server stops with an error that says which file and function.
+
 ```typescript filename="src/http/admin/boundary.ts"
 import { defineBoundary } from 'exisjs/router'
 import type { Request, Response, Next, BoundaryContext } from 'exisjs/router'

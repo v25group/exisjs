@@ -113,11 +113,25 @@ export class ServerBootstrapper {
       onListen = callback
     }
 
+    // "ready" and the URLs only once the port is bound: a route, onStart
+    // hook or database that fails before this never shows a ready banner
+    const announce =
+      (process.env.__EXIS_DEV_SERVER || process.env.__EXIS_CLI) &&
+      !process.env.__EXIS_REPL &&
+      !process.env.__EXIS_TEST
+    if (announce) {
+      const userOnListen = onListen
+      onListen = async (address) => {
+        await this.printStartupBanner(address.port)
+        userOnListen?.(address)
+      }
+    }
+
     return this.engine.listen(port, host, options, onListen as any)
   }
 
-  public async printStartupBanner(): Promise<void> {
-    const port = this.app.options.port ?? 3000
+  public async printStartupBanner(boundPort?: number): Promise<void> {
+    const port = boundPort ?? this.app.options.port ?? 3000
     const host = this.app.options.host ?? 'localhost'
     const c = {
       cyan: '\x1b[36m',

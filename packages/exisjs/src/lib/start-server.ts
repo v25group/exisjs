@@ -90,6 +90,9 @@ async function start() {
       if (app.options.onStart) {
         instance.onStartHook = app.options.onStart
       }
+      if (app.options.onReady) {
+        instance.onReadyHook = app.options.onReady
+      }
       if (app.options.onClose) {
         instance.onCloseHook = app.options.onClose
       }
@@ -125,6 +128,9 @@ async function start() {
           await serverInstance.onStart(instance)
         }
       }
+      if (typeof serverInstance.onReady === 'function') {
+        instance.onReadyHook = () => serverInstance.onReady(instance)
+      }
 
       instance.onCloseHook = async () => {
         if (typeof serverInstance.onClose === 'function') {
@@ -158,16 +164,11 @@ async function start() {
         }
       }
 
-      if (typeof app.onStartHook === 'function') {
-        await app.onStartHook(app)
-      }
-
-      // Databases registered in onStartHook or plugins connect before listening.
-      // A required one that fails stops the start (the error is printed below);
-      // an optional one is logged and `/_ready` answers 503 until it connects
-      if (DatabaseManager.size > 0) {
-        await DatabaseManager.connectAll(app.log)
-      }
+      // onStart, then databases registered there or by plugins connect, then
+      // onReady, all before listening. A required database that fails stops
+      // the start (the error is printed below); an optional one is logged and
+      // `/_ready` answers 503 until it connects
+      await app.runStartHooks()
 
       await app.listen()
 
@@ -260,8 +261,16 @@ async function start() {
     }
   } catch (err: any) {
     try {
-      const { formatDevError } = await import('../error/overlay.js')
-      formatDevError(err instanceof Error ? err : new Error(String(err)))
+      const error = err instanceof Error ? err : new Error(String(err))
+      const { formatDevError, errorLogRecord } =
+        await import('../error/overlay.js')
+      // A deploy log is read by machines and people: one JSON line with the
+      // same title, cause and hint, without colours or source code
+      if (process.env.NODE_ENV === 'production') {
+        console.error(JSON.stringify(errorLogRecord(error)))
+      } else {
+        formatDevError(error)
+      }
     } catch {
       console.error(err)
     }

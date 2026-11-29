@@ -5,6 +5,7 @@ export {
   resolveHost,
   resolveHostname,
   type TrustProxy,
+  type TrustProxyFrom,
 } from './ip'
 
 export {

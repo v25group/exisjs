@@ -3,6 +3,7 @@ import { TexType, type ResolveSchema } from './tex-types'
 import { ValidatorError, getNestedValue, formatReceivedValue } from './error'
 import {
   RuleError,
+  blankStrings,
   formatPath,
   parseEnumValues,
   parseLiteral,
@@ -11,6 +12,15 @@ import {
   ruleParts,
 } from './rules'
 import type { ValidationErrorDescriptor } from './types'
+
+export interface ParseOptions {
+  /**
+   * Keep a blank string (`""`, `"  "`) in an optional field as a value. By
+   * default it counts as left out, as a blank form field or query parameter
+   * does. The router sets this for JSON request bodies.
+   */
+  keepBlankStrings?: boolean
+}
 
 /** Result of `safeParse()`: the data, or the errors instead of a throw. */
 export type SafeParseResult<T> =
@@ -480,7 +490,16 @@ export class TexEngine<T = any> {
    * The input is never modified. Throws `ValidatorError` listing every
    * failing field.
    */
-  parse(data: any): T {
+  parse(data: any, options?: ParseOptions): T {
+    if (options?.keepBlankStrings !== undefined) {
+      const previous = blankStrings.keep
+      blankStrings.keep = options.keepBlankStrings
+      try {
+        return this.parse(data)
+      } finally {
+        blankStrings.keep = previous
+      }
+    }
     const query = Boolean((this as any)._isQueryOrParam)
     const validate = query
       ? (this._queryValidator ??= compileSchema(
@@ -641,8 +660,8 @@ export class TexTransformedEngine<In, Out> {
     public readonly transformFn: (val: In) => Out
   ) {}
 
-  parse(data: any): Out {
-    const validated = this.inner.parse(data)
+  parse(data: any, options?: ParseOptions): Out {
+    const validated = this.inner.parse(data, options)
     return this.transformFn(validated)
   }
 
@@ -740,10 +759,10 @@ export class TexDiscriminatedUnionEngine<
     ])
   }
 
-  parse(data: any): Variants[number]['_type'] {
+  parse(data: any, options?: ParseOptions): Variants[number]['_type'] {
     const engine = this.variantFor(data)
     if (!engine) throw this.noMatch(data)
-    return engine.parse(data)
+    return engine.parse(data, options)
   }
 
   safeParse(data: any): SafeParseResult<Variants[number]['_type']> {

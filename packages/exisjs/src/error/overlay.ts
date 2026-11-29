@@ -25,21 +25,32 @@ export interface ParsedError {
   codeFrame?: string
 }
 
+/**
+ * Frames that are never the developer's own code: Node.js itself, every
+ * package under node_modules (ExisJS and its source maps included), and the
+ * framework's own folders when it runs from this repository.
+ */
 const INTERNAL_STACK_PATTERNS = [
-  /node:internal\//i,
-  /node:events/i,
-  /node:process/i,
-  /node:async_hooks/i,
+  /\(?node:/i,
   // [\\/]: Windows stack paths use backslashes
-  /node_modules[\\/]tsx[\\/]/i,
-  /node_modules[\\/]commander[\\/]/i,
-  /node_modules[\\/]pino/i,
-  /packages[\\/]exisjs[\\/]dist[\\/]/i,
-  /node_modules[\\/]exisjs[\\/]dist[\\/]/i,
-  /node_modules[\\/]@exisjs[\\/]/i,
-  /node_modules[\\/]@swc[\\/]/i,
-  /at async (?:Promise\.all|runHandlers|startServer)/i,
+  /node_modules[\\/]/i,
+  /packages[\\/](?:exisjs|cli)[\\/](?:dist|src|bin)[\\/]/i,
+  /at async (?:Promise\.all|Promise\.allSettled|runHandlers|startServer)/i,
+  /\(<anonymous>\)$/,
 ]
+
+function isInternalFrame(line: string): boolean {
+  return INTERNAL_STACK_PATTERNS.some((pattern) => pattern.test(line))
+}
+
+/** "mongodb", "@scope/pkg", "node" or "exisjs": who a library frame belongs to. */
+function frameOwner(line: string): string {
+  const pkg = /node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/i.exec(line)
+  if (pkg) return pkg[1].replace(/\\/g, '/')
+  if (/node:/i.test(line)) return 'node'
+  if (/packages[\\/](exisjs|cli)[\\/]/i.test(line)) return 'exisjs'
+  return 'library code'
+}
 
 /**
  * Strips internal framework and runtime frames from a stack trace,
@@ -52,17 +63,84 @@ export function stripInternalStackFrames(stack?: string): string[] {
 
   for (const line of lines) {
     if (!line.startsWith('at ')) continue
-
-    const isInternal = INTERNAL_STACK_PATTERNS.some((pattern) =>
-      pattern.test(line)
-    )
-
-    if (!isInternal) {
-      userFrames.push(line)
-    }
+    if (!isInternalFrame(line)) userFrames.push(line)
   }
 
   return userFrames
+}
+
+/**
+ * The stack with library frames folded ("… 6 frames in mongodb"), for an
+ * error whose own code isn't the app's: shows the path that led there
+ * without pretending a dependency's line is where the mistake is.
+ */
+export function foldStack(stack?: string, max = 8): string[] {
+  if (!stack) return []
+  const out: string[] = []
+  let run: { owner: string; count: number } | null = null
+  const flush = () => {
+    if (run) {
+      out.push(
+        `… ${run.count} frame${run.count === 1 ? '' : 's'} in ${run.owner}`
+      )
+    }
+    run = null
+  }
+  for (const raw of stack.split('\n')) {
+    const line = raw.trim()
+    if (!line.startsWith('at ')) continue
+    if (isInternalFrame(line)) {
+      const owner = frameOwner(line)
+      if (run && run.owner === owner) run.count++
+      else {
+        flush()
+        run = { owner, count: 1 }
+      }
+    } else {
+      flush()
+      out.push(line)
+    }
+  }
+  flush()
+  return out.slice(0, max)
+}
+
+/** The error, then each `cause` under it (at most `max` deep, no loops). */
+function causeChain(err: unknown, max = 5): Error[] {
+  const chain: Error[] = []
+  let current: unknown = err
+  while (current instanceof Error && chain.length < max) {
+    if (chain.includes(current)) break
+    chain.push(current)
+    current = (current as { cause?: unknown }).cause
+  }
+  return chain
+}
+
+/**
+ * Hides the password in connection strings (`mongodb://user:secret@host`),
+ * which drivers sometimes repeat in their messages.
+ */
+export function redactCredentials(text: string): string {
+  return text.replace(
+    /([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+):([^@\s/]+)@/gi,
+    '$1$2:****@'
+  )
+}
+
+const DATABASE_ERROR_NAMES =
+  /^Mongo\w*Error$|^MongooseServerSelectionError$|^SequelizeConnection\w*Error$|^PrismaClientInitializationError$/
+
+function isDatabaseConnectError(chain: Error[]): boolean {
+  return chain.some(
+    (e) =>
+      (e as { failures?: unknown }).failures !== undefined ||
+      /failed to connect database/i.test(e.message || '') ||
+      (DATABASE_ERROR_NAMES.test(e.name || '') &&
+        /topology|server selection|connect|connection string|scheme|ECONNREFUSED|ENOTFOUND/i.test(
+          e.message || ''
+        ))
+  )
 }
 
 /**
@@ -71,6 +149,10 @@ export function stripInternalStackFrames(stack?: string): string[] {
 export function categorizeError(err: Error): string {
   const msg = (err.message || '').toLowerCase()
   const name = err.name || ''
+
+  if (isDatabaseConnectError(causeChain(err))) {
+    return 'Database connection failed'
+  }
 
   if (
     msg.includes('environment variable') ||
@@ -151,6 +233,40 @@ export function categorizeError(err: Error): string {
  * Generates an actionable, developer-friendly hint based on common coding mistakes.
  */
 export function generateErrorHint(err: Error): string | null {
+  const chain = causeChain(err)
+  const all = chain.map((e) => e.message || '').join('\n')
+
+  // A connection string that isn't one (blank, quoted, a placeholder)
+  if (
+    /invalid scheme|connection string|invalid url|ERR_INVALID_URL/i.test(all) &&
+    isDatabaseConnectError(chain)
+  ) {
+    return (
+      'The database address your app passes to the driver is not a valid connection string ' +
+      '(for MongoDB it must start with mongodb:// or mongodb+srv://). Check the variable that holds it, ' +
+      "usually MONGODB_URI or DATABASE_URL, in .env or the host's settings: it may be blank, quoted, or still a placeholder."
+    )
+  }
+
+  // The database isn't running or can't be reached
+  const unreachable =
+    /(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH)\s+([^\s,)]+)/i.exec(
+      all
+    ) ?? /connect to ([^\s,)]+)/i.exec(all)
+  if (unreachable && isDatabaseConnectError(chain)) {
+    return `The database at ${redactCredentials(unreachable[1])} can't be reached. Check that it is running and that the address in .env is right.`
+  }
+  if (
+    /topology is closed|server selection timed out|client must be connected/i.test(
+      all
+    )
+  ) {
+    return (
+      'The database client gave up or was closed before this ran, usually because it could not connect: the connect error is the real cause. ' +
+      'Work that needs the database (indexes, cache warm-up) belongs in onReady(app), which runs after the databases connect.'
+    )
+  }
+
   const msg = err.message || ''
 
   // Missing required environment variable
@@ -195,7 +311,7 @@ export function generateErrorHint(err: Error): string | null {
 
   // Port conflict
   if (msg.includes('EADDRINUSE') || msg.includes('address already in use')) {
-    return "Another process is already using this port. Stop the other process or run 'exis dev -p <new-port>'."
+    return "Another process is already using this port. Stop the other process or start on another port with 'exisjs dev --port <port>'."
   }
 
   // Generic hint if none matched
@@ -217,48 +333,63 @@ export function parseErrorLocation(
     file: fallbackFile,
   }
 
-  if (!err.stack) return result
-
-  const stackLines = err.stack.split('\n')
-
-  for (const line of stackLines) {
-    // Check if line is from internal node_modules/exisjs or node:internal
-    const isInternal = INTERNAL_STACK_PATTERNS.some((p) => p.test(line))
-    if (isInternal && !result.file) continue
-
-    // Pattern 1: (file:line:col)
-    const match1 = line.match(/\((.+):(\d+):(\d+)\)/)
-    if (match1) {
-      result.file = match1[1]
-      result.line = parseInt(match1[2], 10)
-      result.column = parseInt(match1[3], 10)
-      break
-    }
-
-    // Pattern 2: at file:line:col (no parens)
-    const match2 = line.match(/at\s+(.+):(\d+):(\d+)/)
-    if (match2) {
-      result.file = match2[1]
-      result.line = parseInt(match2[2], 10)
-      result.column = parseInt(match2[3], 10)
-      break
-    }
-
-    // Pattern 3: bare file:line:col (TypeScript / esbuild compile errors)
-    const match3 = line.match(/^(.+\.tsx?):(\d+):(\d+)/)
-    if (match3) {
-      result.file = match3[1]
-      result.line = parseInt(match3[2], 10)
-      result.column = parseInt(match3[3], 10)
-      break
+  // An error about the app's layout names the app file or folder itself;
+  // the stack only shows where the framework noticed it
+  for (const e of causeChain(err)) {
+    const appFile = (e as { appFile?: unknown }).appFile
+    if (typeof appFile === 'string') {
+      result.file = appFile
+      return result
     }
   }
 
-  if (fallbackFile && (!result.file || result.file === 'unknown')) {
-    result.file = fallbackFile
+  // The first frame in the app's own files, from the error or, when it was
+  // thrown entirely inside a library, from the error that caused it
+  for (const e of causeChain(err)) {
+    const found = firstAppLocation(e.stack)
+    if (found) {
+      Object.assign(result, found)
+      return result
+    }
   }
 
+  // Otherwise no location: a dependency's line is never shown as the mistake
   return result
+}
+
+/** file, line and column of the first stack frame in the app's own code. */
+function firstAppLocation(
+  stack?: string
+): { file: string; line: number; column: number } | null {
+  if (!stack) return null
+  for (const raw of stack.split('\n')) {
+    const line = raw.trim()
+    if (isInternalFrame(line)) continue
+
+    const match =
+      // at fn (file:line:col)
+      line.match(/\((.+):(\d+):(\d+)\)$/) ??
+      // at file:line:col
+      line.match(/^at\s+(.+):(\d+):(\d+)$/) ??
+      // bare file:line:col (TypeScript / esbuild compile errors)
+      line.match(/^(.+\.[cm]?[jt]sx?):(\d+):(\d+)/)
+    if (match) {
+      const file = match[1].startsWith('file://')
+        ? decodeURIComponent(
+            match[1].replace(
+              /^file:\/\/\/?/,
+              process.platform === 'win32' ? '' : '/'
+            )
+          )
+        : match[1]
+      return {
+        file,
+        line: parseInt(match[2], 10),
+        column: parseInt(match[3], 10),
+      }
+    }
+  }
+  return null
 }
 
 export function buildCodeFrame(
@@ -334,14 +465,45 @@ export function renderDevErrorToString(
   output.push(
     `  ${c.red}${c.bold}✗ [exis] ${title}${c.reset}${displayFile !== 'unknown' ? ` in ${c.cyan}${displayFile}${lineInfo}${c.reset}` : ''}`
   )
-  output.push(`    ${err.message || 'An error occurred during execution.'}`)
+  output.push(
+    `    ${redactCredentials(err.message || 'An error occurred during execution.')}`
+  )
+
+  // What led to it: each cause whose message the line above doesn't already say
+  let said = err.message || ''
+  for (const cause of causeChain(err).slice(1)) {
+    const text = cause.message || cause.name
+    if (!text || said.includes(text)) continue
+    output.push(`    ${c.gray}Caused by:${c.reset} ${redactCredentials(text)}`)
+    said += '\n' + text
+  }
 
   // Render code frame if file and line are known
+  let framed = false
   if (parsed.file && parsed.line) {
     const frame = buildCodeFrame(parsed.file, parsed.line, parsed.column)
     if (frame) {
       output.push('')
       output.push(frame)
+      framed = true
+    }
+  }
+
+  // No line of the app's own to show: the path that led here, with library
+  // frames folded. DEBUG=exis shows every frame.
+  if (!framed) {
+    const verbose = /\bexis\b/.test(process.env.DEBUG ?? '')
+    const chain = causeChain(err)
+    const deepest = chain[chain.length - 1] ?? err
+    const lines = verbose
+      ? (deepest.stack ?? '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l.startsWith('at '))
+      : foldStack(deepest.stack, 6)
+    if (lines.length > 0) {
+      output.push('')
+      for (const l of lines) output.push(`    ${c.gray}${l}${c.reset}`)
     }
   }
 
@@ -371,6 +533,40 @@ export function formatDevError(
 
 export function formatCliError(err: Error, file?: string): void {
   formatDevError(err, file)
+}
+
+/**
+ * The same facts as the dev view, as one structured log record (pino's
+ * fatal level and field names): title, message, causes, hint, and the app's
+ * file when known. No code frame or colours, and passwords are hidden.
+ */
+export function errorLogRecord(err: Error): Record<string, unknown> {
+  const parsed = parseErrorLocation(err)
+  const causes = causeChain(err)
+    .slice(1)
+    .map((e) => redactCredentials(e.message || e.name))
+  let location: string | undefined
+  if (parsed.file) {
+    location = path.isAbsolute(parsed.file)
+      ? path.relative(process.cwd(), parsed.file).split(path.sep).join('/')
+      : parsed.file
+    if (parsed.line) location += `:${parsed.line}`
+  }
+  return {
+    level: 60,
+    time: Date.now(),
+    msg: `Server failed to start: ${parsed.title}`,
+    err: {
+      type: err.name,
+      message: redactCredentials(err.message || ''),
+      ...(causes.length > 0 && { causes }),
+      ...(location && { location }),
+      ...(parsed.hint && { hint: parsed.hint }),
+      ...((err as { code?: unknown }).code !== undefined && {
+        code: (err as { code?: unknown }).code,
+      }),
+    },
+  }
 }
 
 export function devErrorResponse(err: Error, routeFile?: string): object {

@@ -27,9 +27,11 @@ npx exisjs dev [options]
 | `-H, --host <host>` | `string` | `localhost` | Host address to bind to. |
 | `-e, --entry <file>` | `string` | `src/http/server.ts` | Custom entry file path to bootstrap the application. |
 | `--force` | `boolean` | `false` | Start even if a dev server for the same port appears to be running. |
+| `--strict-port` | `boolean` | `false` | Stop with an error that names the program holding the port, instead of using the next free one. Same as `dev.strictPort: true` in `exis.config.ts`. |
 
 ### Behavior
-- **Port Collision Detection**: If the specified port is in use, the CLI automatically increments to the next open port.
+- **A taken port**: if another program holds the port when `exisjs dev` starts, it says so once, naming the program (`Port 4000 is in use (PID 18436 node.exe, another program), so this session uses port 4001`), and uses the next free port for the whole session. A reload never moves the app to another port. With `--strict-port` it stops instead.
+- **Ready means ready**: the `ready in N ms` banner and the Local and Network addresses print once the port is bound, after routes load, `onStart` and `onReady` run and the databases connect. A server that fails before that never says ready.
 - **One server per port**: `.exis/dev-<port>.pid` stops a second `exisjs dev` on the same port. A second instance on another port (`--port 4010`, for example against a test database) is allowed. A lock left by a crashed process is ignored once its port is free; `--force` skips the check.
 
 ---

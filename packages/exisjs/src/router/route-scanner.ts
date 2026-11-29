@@ -109,6 +109,54 @@ async function findFailingRoute(
   return routeLoadError('the routes manifest', err)
 }
 
+const asList = (v: unknown): unknown[] =>
+  v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]
+
+/**
+ * Every exported `(req, res, next)` function in a boundary file runs for the
+ * whole folder below it. A route that also lists one in its own `middleware`
+ * almost always exported it only to share it, and doesn't expect it to run
+ * for its sibling folders too (B64). Stop with the fix instead.
+ */
+function assertNoBoundaryExportReused(
+  filePath: string,
+  controllerObj: any,
+  mod: any,
+  exported: { fn: unknown; name: string; boundaryFile: string }[]
+): void {
+  if (exported.length === 0) return
+  const lists: unknown[][] = [
+    asList(mod?.config?.middleware ?? mod?.config?.middlewares),
+  ]
+  if (controllerObj && controllerObj.__isController) {
+    lists.push(asList(controllerObj.middleware ?? controllerObj.middlewares))
+    for (const value of Object.values(controllerObj)) {
+      const rc = value as any
+      if (rc && typeof rc === 'object' && rc.method && rc.handle) {
+        lists.push(asList(rc.middleware ?? rc.middlewares))
+      }
+    }
+  }
+  for (const list of lists) {
+    for (const fn of list) {
+      const hit = exported.find((e) => e.fn === fn)
+      if (!hit) continue
+      const rel = (p: string) =>
+        path.relative(process.cwd(), p).split(path.sep).join('/')
+      const folder = rel(path.dirname(hit.boundaryFile)) + '/'
+      throw Object.assign(
+        new Error(
+          `[ExisJS] ${rel(filePath)} lists ${hit.name} in its middleware, but ${rel(hit.boundaryFile)} exports it, ` +
+            `so it already runs for every route under ${folder}, not only these. ` +
+            `Move ${hit.name} to its own file (for example ${folder}${hit.name}.ts) and import it from there, ` +
+            'or stop exporting it from the boundary if it is meant for the whole folder.'
+        ),
+        { code: 'BOUNDARY_MIDDLEWARE_REUSED', appFile: rel(filePath) }
+      )
+    }
+  }
+}
+
 export class RouteScanner {
   public lazyRoutes = new Map<string, LazyRoute>()
   public routeMap = new Map<string, string>()
@@ -433,6 +481,7 @@ export class RouteScanner {
       boundaryCors,
       boundaryHeaders,
       hasBoundaries,
+      exportedMiddleware,
     } = await loadActiveBoundaries(
       filePath,
       this.apiDir || path.dirname(filePath),
@@ -464,6 +513,8 @@ export class RouteScanner {
     if (routeConfig.cors !== undefined) allCors = routeConfig.cors
     else if (allCors === undefined && this.app.options.cors !== undefined)
       allCors = this.app.options.cors
+
+    assertNoBoundaryExportReused(filePath, currentMod, mod, exportedMiddleware)
 
     const rMiddleware = routeConfig.middleware || routeConfig.middlewares
     if (rMiddleware) {

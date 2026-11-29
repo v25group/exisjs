@@ -17,6 +17,8 @@ export interface LoadedBoundaryPipeline {
   boundaryCors?: any
   boundaryHeaders: Record<string, string>
   hasBoundaries: boolean
+  /** Exported (req, res, next) functions that became boundary middleware */
+  exportedMiddleware: { fn: unknown; name: string; boundaryFile: string }[]
 }
 
 /**
@@ -49,6 +51,7 @@ export async function loadActiveBoundaries(
   let allCors: any = undefined
   let allHeaders: Record<string, string> = {}
   const activeBoundaries: string[] = []
+  const exportedMiddleware: LoadedBoundaryPipeline['exportedMiddleware'] = []
   let hasBoundaries = false
 
   const dirsToCheck = [effectiveApiDir]
@@ -166,6 +169,11 @@ export async function loadActiveBoundaries(
                   ? next()
                   : (exportVal as any)(req, res, next)
               allMiddlewares.push(namedMiddleware)
+              exportedMiddleware.push({
+                fn: exportVal,
+                name: exportKey,
+                boundaryFile: targetBoundary,
+              })
             }
           }
           if (
@@ -559,5 +567,6 @@ export async function loadActiveBoundaries(
     boundaryCors: allCors,
     boundaryHeaders: allHeaders,
     hasBoundaries,
+    exportedMiddleware,
   }
 }
