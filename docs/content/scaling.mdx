@@ -1,0 +1,129 @@
+---
+title: 'Running more than one instance'
+description: 'What to change before an ExisJS app runs on several containers, servers or cluster workers: shared stores, background work, process memory, trustProxy, readiness checks, database pools and graceful shutdown.'
+nextUrl: '/docs/exisjs-mcp'
+nextTitle: 'AI Integration (MCP)'
+---
+
+# Running more than one instance
+
+One process on one server keeps everything in its own memory, and that is fine. As soon as a second copy runs, behind a load balancer, as a second container, or as a worker of `cluster: { workers }`, each copy has its own memory and its own timers, and requests for the same user land on different copies.
+
+This page lists what to change, in order. Every step also applies to cluster mode: each worker is a separate process.
+
+---
+
+## 1. Move rate limits, idempotency, cron locks and caches to a shared store
+
+These features keep their state in process memory by default. With several instances, each one counts and remembers on its own:
+
+| Feature                                                                                 | Default                                   | With 3 instances                                                  |
+| :-------------------------------------------------------------------------------------- | :---------------------------------------- | :---------------------------------------------------------------- |
+| [`rateLimit()`](/docs/security#3-rate-limiting-ratelimit)                               | Counts per process                        | A limit of `max: 10` allows up to 30                              |
+| [`idempotent()`](/docs/security#5-idempotency-support-idempotent)                       | Stores responses per process              | A retried request that reaches another instance runs again        |
+| [Cron jobs](/docs/cron#1-overlap-prevention-preventoverlap-true)                        | `preventOverlap` works inside one process | Every instance runs every job                                     |
+| [`@Cacheable`](/docs/decorators#8-service-enhancements-caching-transactions--profiling) | Caches per process                        | Each instance has its own copy; `@CacheEvict` clears only its own |
+
+Give each of them a shared store, so all instances see the same counts, responses, locks and cache entries: a shared store such as **@exisjs/redis** or **@exisjs/mongo**, coming in 0.11, or your own store today (the `store` option of `rateLimit()` and `idempotent()`, and `app.cron.lock`; their pages show Redis and MongoDB examples).
+
+If a store is unreachable, `rateLimit()` lets requests through and logs a warning, so check that the store is up before relying on it.
+
+---
+
+## 2. Move slow work out of requests
+
+A request that sends emails, generates a PDF or calls a slow API holds a connection, a slot of the [`queue`](/docs/config#limiting-concurrent-requests-queue) and memory for its whole duration. With more traffic, adding instances only moves the problem.
+
+- Answer quickly (`202 Accepted` with an id), and do the work in a background job that reads from a durable queue or a database table.
+- Run recurring work with [cron jobs](/docs/cron) and a cron lock (step 1), so it runs once, not once per instance.
+- Pass `req.signal` to downstream calls, so work for a client that left stops ([Connection cancellation](/docs/requests#connection-cancellation--reqsignal)).
+
+---
+
+## 3. Keep no user state in process memory
+
+The next request from the same user can reach another instance, or a fresh one after a deploy. Anything stored in a module-level `Map`, an array or a singleton service is lost or different there:
+
+- **Sessions and login state:** use signed tokens or a session store in Redis or the database.
+- **Uploads in progress, carts, wizards:** store them in the database or object storage, not in memory or on the local disk.
+- **Counters and "last seen" values:** keep them in the database or a shared store.
+- **Server-Sent Events and WebSockets:** a client is connected to one instance. To send it an event raised on another, publish the event through Redis pub/sub or your database's change stream, and have every instance forward it to its own clients.
+
+Caches of data that is the same for everyone (configuration, lookup tables) are fine in memory.
+
+---
+
+## 4. Set `trustProxy` behind a load balancer
+
+Behind a load balancer, every request comes from the load balancer's address. Without `trustProxy`, `req.ip` is that address for every visitor: all visitors share one rate-limit bucket and IP filters see only the proxy. ExisJS logs a warning when it notices this.
+
+Set `trustProxy` to match your deployment ([Proxy & IP Address Resolution](/docs/requests#proxy--ip-address-resolution)):
+
+```typescript filename="exis.config.ts"
+export default defineConfig({
+  // One load balancer in front, and only accept forwarded addresses from it
+  trustProxy: { hops: 1, from: 'private' },
+})
+```
+
+- `trustProxy: 1` trusts one hop. Use it when nothing but the proxy can reach the app.
+- `{ hops, from }` trusts the hops only when the request comes from one of the `from` addresses (`'loopback'`, `'private'`, or a list of addresses and CIDR ranges). Any other caller gets its own socket address, whatever headers it sends. Use it when the app also listens on an address clients could reach.
+- `'cloudflare'` reads `CF-Connecting-IP` for requests that come from Cloudflare.
+- Avoid `trustProxy: true`: any client that reaches the app directly can choose its own `req.ip`.
+
+---
+
+## 5. Point the load balancer at `/_ready`, not the health probe
+
+Turn on the built-in probes with `healthcheck: { enabled: true }`, then:
+
+- **Load balancer, Kubernetes `readinessProbe`, uptime monitors:** `GET /_ready`. It answers `503` while a registered database is down and while the instance shuts down, so the load balancer stops sending it traffic.
+- **Docker `HEALTHCHECK`, Kubernetes `livenessProbe`:** `GET /_health`. It only says whether the process can serve requests; restarting a container does not fix a database outage.
+
+A load balancer pointed at `/_health` keeps sending requests to an instance that cannot reach its database, and to one that is shutting down. See [Health checks](/docs/deployment#health-checks).
+
+---
+
+## 6. Size database pools for every process
+
+Every process opens its own connection pool. The database sees the total:
+
+```text
+connections = cluster workers × instances × pool size per process
+```
+
+Keep that number under the database's connection limit, with room for migrations, admin tools and a deploy that briefly runs old and new instances side by side (count the instances at their peak during a rolling deploy).
+
+For example, 4 workers × 3 instances × `maxPoolSize: 50` is 600 connections, more than many managed databases allow. With `maxPoolSize: 10` it is 120. Set the pool size where you create the connection (for MongoDB, `mongoPoolOptions({ maxPoolSize })` from `exisjs/database`, see [Providers](/docs/providers)), and use a connection pooler such as PgBouncer when the numbers don't fit.
+
+A [`queue`](/docs/config#limiting-concurrent-requests-queue) limit per process keeps a traffic spike from waiting on an exhausted pool.
+
+---
+
+## 7. Shut down gracefully on `SIGTERM`
+
+Rolling deploys and autoscaling stop instances all the time. On `SIGTERM`, ExisJS:
+
+1. answers `503` on `/_ready` for `healthcheck.drainMs` (default 2 seconds in production) while it keeps serving, so the load balancer stops sending new requests (the readiness drain);
+2. stops accepting new connections;
+3. gives requests in progress up to 5 seconds to finish;
+4. lets running cron jobs finish, runs `onClose` hooks and disconnects registered databases;
+5. exits with code 0.
+
+Set `drainMs` to at least the load balancer's probe interval times its failure threshold, and give the platform a stop timeout longer than the drain plus the request time:
+
+```typescript filename="exis.config.ts"
+export default defineConfig({
+  healthcheck: { enabled: true, drainMs: 10_000 }, // probe every 5 s, 2 failures
+})
+```
+
+Run Node directly as the container's command, so it receives `SIGTERM` itself. See [One process, graceful shutdown](/docs/deployment#one-process-graceful-shutdown) for the details and the stop timeouts of Docker, Compose and Kubernetes.
+
+---
+
+## Check it
+
+- Turn on [Prometheus metrics](/docs/config#prometheus-metrics) and watch `exis_queue_waiting_requests`, `exis_database_up` and `exis_cron_runs_total` per job: a job counted on every instance means the cron lock is missing.
+- Send a burst of requests over the rate limit and check that the limit holds across instances.
+- Redeploy under load and check that no request fails.
