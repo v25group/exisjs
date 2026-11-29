@@ -1,4 +1,17 @@
-import { TtlCache } from '../utils/ttl-cache'
+import {
+  defaultCacheStore,
+  getCacheStore,
+  markCacheableUsed,
+} from '../middleware/cache-store'
+import { createLogger } from '../utils/logger'
+
+export {
+  MemoryCacheStore,
+  setCacheStore,
+  getCacheStore,
+  type CacheStore,
+  type MemoryCacheStoreOptions,
+} from '../middleware/cache-store'
 
 export interface CacheableOptions {
   /** Time to live in seconds (default: 300 seconds) */
@@ -12,30 +25,36 @@ export interface CacheEvictOptions {
   key: string | ((...args: any[]) => string)
 }
 
-class MethodCacheStore {
-  private cache = new TtlCache<any>(50000)
-
-  public get(key: string): any {
-    return this.cache.get(key)
-  }
-
-  public set(key: string, value: any, ttlSeconds = 300): void {
-    this.cache.set(key, value, ttlSeconds * 1000)
-  }
-
-  public delete(key: string): void {
-    this.cache.delete(key)
-  }
-
-  public clear(): void {
-    this.cache.clear()
-  }
+/**
+ * @deprecated Reads and writes only the default in-memory cache, not a store
+ * set with `cache: { store }`. Use `getCacheStore()` instead.
+ */
+export const methodCache = {
+  get(key: string): any {
+    return defaultCacheStore.peek(key)
+  },
+  set(key: string, value: any, ttlSeconds = 300): void {
+    defaultCacheStore.put(key, value, ttlSeconds * 1000)
+  },
+  delete(key: string): void {
+    void defaultCacheStore.delete(key)
+  },
+  clear(): void {
+    defaultCacheStore.clear()
+  },
 }
 
-export const methodCache = new MethodCacheStore()
+let storeLog: ReturnType<typeof createLogger> | undefined
+// A cache outage must not take the method down: it runs uncached instead
+function storeFailed(err: unknown, action: string, key: string): void {
+  storeLog ??= createLogger({ level: 'warn' })
+  storeLog.warn({ err, key }, `[exis] Cache store ${action} failed`)
+}
 
 /**
- * Caches the return value of a service method in a bounded in-memory cache.
+ * Caches the return value of a service method. Uses the in-memory cache
+ * unless the app sets `cache: { store }` in exis.config.ts. With a shared
+ * store, return JSON-safe data (see `CacheStore`).
  *
  * @example
  * ```ts
@@ -56,6 +75,7 @@ export function Cacheable(options: CacheableOptions = {}): MethodDecorator {
   ) {
     const originalMethod = descriptor.value
     const ttl = options.ttl ?? 300
+    markCacheableUsed()
 
     descriptor.value = async function (...args: any[]) {
       let cacheKey: string
@@ -68,14 +88,26 @@ export function Cacheable(options: CacheableOptions = {}): MethodDecorator {
         cacheKey = `${className}.${String(propertyKey)}:${JSON.stringify(args)}`
       }
 
-      const cachedValue = methodCache.get(cacheKey)
+      // Read the store on every call, so one configured after the class
+      // was defined still applies
+      const store = getCacheStore()
+      let cachedValue: unknown
+      try {
+        cachedValue = await store.get(cacheKey)
+      } catch (err) {
+        storeFailed(err, 'read', cacheKey)
+      }
       if (cachedValue !== undefined) {
         return cachedValue
       }
 
       const result = await originalMethod.apply(this, args)
       if (result !== undefined) {
-        methodCache.set(cacheKey, result, ttl)
+        try {
+          await store.set(cacheKey, result, ttl * 1000)
+        } catch (err) {
+          storeFailed(err, 'write', cacheKey)
+        }
       }
       return result
     }
@@ -116,7 +148,9 @@ export function CacheEvict(options: CacheEvictOptions): MethodDecorator {
         cacheKey = options.key
       }
 
-      methodCache.delete(cacheKey)
+      // Not caught: a failed eviction would leave stale data behind, and
+      // the caller should know
+      await getCacheStore().delete(cacheKey)
       return result
     }
 

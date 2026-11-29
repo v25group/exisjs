@@ -591,6 +591,13 @@ export * from './idempotency'
 export * from './upload'
 export * from './security'
 export * from './rate-limit'
+export {
+  MemoryCacheStore,
+  setCacheStore,
+  getCacheStore,
+  type CacheStore,
+  type MemoryCacheStoreOptions,
+} from './cache-store'
 export * from './ip-filter'
 export * from './compression'
 export * from './backpressure'

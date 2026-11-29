@@ -16,6 +16,15 @@ export {
   auditRoutes,
 } from './client'
 export type { TestServer } from './client'
+export {
+  runStoreConformance,
+  testRateLimitStore,
+  testIdempotencyStore,
+  testCronLock,
+  testCacheStore,
+  type StoreConformanceOptions,
+  type StoreConformanceSuites,
+} from './stores'
 
 import * as _nodeTest from 'node:test'
 import _assert from 'node:assert'

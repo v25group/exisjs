@@ -475,6 +475,32 @@ export class OrderService implements OnInit, OnDestroy {
 | :--- | :--- | :--- |
 | `@Cacheable(options?)` | Method | Caches return value. Options: `{ ttl?: number, key?: string \| ((...args) => string) }`. |
 | `@CacheEvict(options)` | Method | Evicts cache keys on method completion. Options: `{ key: string \| ((...args) => string) }`. |
+
+#### Sharing the cache between instances (`CacheStore`)
+
+`@Cacheable` keeps results in an in-memory cache per process, so each instance caches on its own and `@CacheEvict` clears only its own copy. Set a shared store in `exis.config.ts` to change that:
+
+```typescript filename="exis.config.ts"
+import { defineConfig } from 'exisjs'
+import type { CacheStore } from 'exisjs/middleware'
+
+const redisCache: CacheStore = {
+  get: async (key) => {
+    const raw = await redis.get(`cache:${key}`)
+    return raw === null ? undefined : JSON.parse(raw)
+  },
+  set: async (key, value, ttlMs = 300_000) => {
+    await redis.set(`cache:${key}`, JSON.stringify(value), 'PX', ttlMs)
+  },
+  delete: async (key) => {
+    await redis.del(`cache:${key}`)
+  },
+}
+
+export default defineConfig({ cache: { store: redisCache } })
+```
+
+A shared store saves values as JSON, so cached methods should return JSON-safe data: a `Date` comes back as a string and a class instance as a plain object. `get` returns `undefined` for a miss; a cached `null` stays `null`. If the store fails, the method runs uncached and a warning is logged. `setCacheStore(store)` sets it from code, and `MemoryCacheStore` is the default.
 | `@Transactional(options?)` | Method | Wraps execution in a database transaction (Prisma, Drizzle, Knex, SQL). Inside the call, the service's client property (`db`, `database`, `prisma`, `dataSource` or `connection`) is the transaction, including in methods it calls; concurrent requests using the same service keep the normal client. |
 | `@Profile(options?)` | Method | Measures execution time using `performance.now()`. |
 | `OnInit` (`onInit()`) | Class Interface | Invoked once after service instantiation. |

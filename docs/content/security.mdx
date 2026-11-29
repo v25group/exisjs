@@ -248,6 +248,26 @@ Prevent duplicate mutations (e.g. double-charging a credit card or duplicate dat
 - The same key with a **different body** is refused with `422 IDEMPOTENCY_KEY_REUSED`; a repeat that arrives while the first is still running gets `409 IDEMPOTENCY_IN_PROGRESS`.
 - Only `2xx`/`3xx` responses are stored, so a failed request can be retried. Pass `store` to share responses between instances.
 
+The default store lives in one process. With several instances, pass a shared `IdempotencyStore` (from `@exisjs/redis` or `@exisjs/mongo`, or your own). Its `claim(key, ttlMs)` is an atomic set-if-absent: before the handler runs, the request claims its key, and a copy that arrives on another instance meanwhile loses the claim and gets `409`. The claim is released when the response ends, so a retry after a failure can run; `claimTtlMs` (default 1 minute) only matters if an instance dies mid-request. Records must survive a JSON round trip.
+
+```typescript
+import type { IdempotencyStore } from 'exisjs/middleware'
+
+const redisIdempotency: IdempotencyStore = {
+  get: async (key) => JSON.parse((await redis.get(`idem:${key}`)) ?? 'null'),
+  set: async (key, record, ttlMs = 86_400_000) => {
+    await redis.set(`idem:${key}`, JSON.stringify(record), 'PX', ttlMs)
+  },
+  claim: async (key, ttlMs) =>
+    (await redis.set(`idem-claim:${key}`, '1', 'PX', ttlMs, 'NX')) === 'OK',
+  release: async (key) => {
+    await redis.del(`idem-claim:${key}`)
+  },
+}
+```
+
+A store without `claim` still works as before, but logs one warning: two copies of a request on two instances can then both run.
+
 ```typescript filename="src/http/checkout/route.ts"
 import { controller, route } from 'exisjs/router'
 import { idempotent } from 'exisjs/middleware'

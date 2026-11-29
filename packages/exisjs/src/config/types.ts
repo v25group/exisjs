@@ -219,6 +219,21 @@ export interface ExisConfig {
     /** How long a request may wait, in ms. Default 10000 */
     timeoutMs?: number
   }
+  /**
+   * Where `@Cacheable` keeps results. Default: an in-memory cache per
+   * process. Pass a shared store (for example from `@exisjs/redis`) so every
+   * instance sees the same cache and `@CacheEvict` reaches all of them.
+   */
+  cache?: {
+    store?: import('../middleware/cache-store').CacheStore
+  }
+  /**
+   * Under `NODE_ENV=production`, one warning at start lists the in-memory
+   * stores in use (rate limit, idempotency, cron lock, cache), since their
+   * state is not shared between instances. Default true; set false when the
+   * app runs as a single instance.
+   */
+  memoryStoreWarning?: boolean
   watch?: WatchConfig
   dev?: DevConfig
   plugins?: (ExisPlugin | ExisPluginInstance)[]

@@ -189,6 +189,10 @@ A checklist of what a real deployment needed, beyond the Dockerfile.
 - Rate-limit login per IP with `rateLimit()`, and per account with [`consume()`](/docs/security#login-lockout-keyed-on-the-email-consume-assertnotlimited).
 - Behind a proxy, set `trustProxy` so `csrf()` compares the browser's `Origin` with the public host.
 
+**More than one instance**
+
+- Rate limits, idempotency keys, `@Cacheable` results and cron runs are kept per process by default. With two or more instances, give `rateLimit()` and `idempotent()` a shared `store`, set `app.cron.lock`, and set `cache: { store }` (for example from `@exisjs/redis` or `@exisjs/mongo`). In production, ExisJS logs one warning at start naming the in-memory stores still in use; `memoryStoreWarning: false` hides it for a single-instance app.
+
 **Seed scripts**
 
 - Never hard-code an admin password; read it from the environment.

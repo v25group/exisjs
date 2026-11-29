@@ -157,6 +157,8 @@ export default defineConfig({
 | `blockSuspiciousProbes` | `boolean \| BlockProbesOptions` | `false` | Blocks known vulnerability scanners and malicious probes (`.php`, `wp-admin`). |
 | `etag` | `boolean` | `false` | Weak ETags on successful GET/HEAD responses, with `304 Not Modified` for a matching `If-None-Match`. See [Caching & Conditional Requests](/docs/responses#caching--conditional-requests-etag-304-412). |
 | `transformResponse` | `boolean \| Function` | `false` | Standardizes handler response payload envelopes. |
+| `cache` | `{ store?: CacheStore }` | in-memory | Where `@Cacheable` keeps results. Pass a shared store so every instance sees one cache. See [Sharing the cache between instances](/docs/decorators#sharing-the-cache-between-instances-cachestore). |
+| `memoryStoreWarning` | `boolean` | `true` | Under `NODE_ENV=production`, one warning at start names the in-memory stores in use (rate limit, idempotency, cron lock, cache), since they are not shared between instances. Set `false` when the app runs as a single instance. |
 
 ### Logging & Diagnostics
 
