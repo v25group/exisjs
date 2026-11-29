@@ -34,6 +34,8 @@ export class CronJob {
   private lastRun?: Date
   private nextRun?: Date
   private lastDurationMs?: number
+  private totalDurationMs = 0
+  private completedCount = 0
   private lastError?: string
   private abortController: AbortController | null = null
 
@@ -91,6 +93,8 @@ export class CronJob {
       executionCount: this.executionCount,
       failureCount: this.failureCount,
       lastDurationMs: this.lastDurationMs,
+      totalDurationMs: this.totalDurationMs,
+      completedCount: this.completedCount,
       lastError: this.lastError,
     }
   }
@@ -304,11 +308,15 @@ export class CronJob {
       const result = await this.runningPromise
       const [sec, nano] = process.hrtime(startTimer)
       this.lastDurationMs = Math.round(sec * 1000 + nano / 1e6)
+      this.totalDurationMs += sec * 1000 + nano / 1e6
+      this.completedCount++
       this.lastError = undefined
       return result
     } catch (err: any) {
       const [sec, nano] = process.hrtime(startTimer)
       this.lastDurationMs = Math.round(sec * 1000 + nano / 1e6)
+      this.totalDurationMs += sec * 1000 + nano / 1e6
+      this.completedCount++
       this.failureCount++
       this.lastError = err?.message || String(err)
 

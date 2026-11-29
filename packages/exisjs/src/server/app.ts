@@ -48,7 +48,7 @@ import { RouteScanner } from '../router/route-scanner'
 import { RequestHandler } from './request-handler'
 import { ControllerRegistrar } from '../router/controller-registrar'
 import { CronManager } from '../cron/manager'
-import { withTimeout } from '../database/lifecycle'
+import { withTimeout, DatabaseManager } from '../database/lifecycle'
 import { resolveTrustProxySetting } from './helpers/ip'
 
 // Same-origin resources only, no plugins, cannot be framed. Pages that need
@@ -592,9 +592,10 @@ export class App<TRoutes extends Record<string, any> = {}> {
     // queue: { maxConcurrent, maxQueue, timeoutMs } limits concurrent requests
     // for the whole app; checked here so a wrong setting stops the start
     const queueOptions = resolveQueueConfig(this.options.queue)
-    if (queueOptions) {
-      this.globalMiddleware.unshift(backpressureMiddleware(queueOptions))
-    }
+    const queue = queueOptions
+      ? backpressureMiddleware(queueOptions)
+      : undefined
+    if (queue) this.globalMiddleware.unshift(queue)
 
     if (this.options.blockProbes || this.options.blockSuspiciousProbes) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -768,14 +769,32 @@ export class App<TRoutes extends Record<string, any> = {}> {
       metricsOpt === true ||
       (typeof metricsOpt === 'object' && metricsOpt?.enabled)
     ) {
-      const registry = new MetricsRegistry()
+      // Read at scrape time only: nothing is added to the request path
+      const registry = new MetricsRegistry({
+        queue: queue?.stats,
+        databases: () => DatabaseManager.stats(),
+        cron: () => this.cron.getStats(),
+      })
       listenAsWorker(registry)
       // First, so blocked, rejected and unmatched requests are counted too
       this.globalMiddleware.unshift(registry.middleware())
       const metricsPath =
         (typeof metricsOpt === 'object' && metricsOpt.path) || '/metrics'
+      // A scrape must not wait in (or be rejected by) the backpressure
+      // queue: an overloaded server is when its numbers matter most
+      const queueIndex = queue ? this.globalMiddleware.indexOf(queue) : -1
+      if (queue && queueIndex !== -1) {
+        this.globalMiddleware[queueIndex] = (req, res, next) =>
+          req.path === metricsPath ? next() : queue(req, res, next)
+      }
       this.get(metricsPath as any, async (_req, res) => {
-        const body = renderMetrics(await registry.collect())
+        const [snapshots, health] = await Promise.all([
+          registry.collect(),
+          DatabaseManager.size > 0
+            ? DatabaseManager.checkHealth().then((h) => h.databases)
+            : undefined,
+        ])
+        const body = renderMetrics(snapshots, health)
         res.setHeader(
           'Content-Type',
           'text/plain; version=0.0.4; charset=utf-8'

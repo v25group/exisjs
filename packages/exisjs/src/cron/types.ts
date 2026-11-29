@@ -71,6 +71,10 @@ export interface CronJobStats {
   executionCount: number
   failureCount: number
   lastDurationMs?: number
+  /** Sum of the durations of all finished runs, successful or failed */
+  totalDurationMs?: number
+  /** Runs that finished, successfully or not (`executionCount` counts starts) */
+  completedCount?: number
   lastError?: string
 }
 

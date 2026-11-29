@@ -1,8 +1,8 @@
 ---
-title: "Configuration"
-description: "Global runtime configuration, phases, environment loading, server engine selection, and cluster options in exis.config.ts."
-nextUrl: "/docs/deployment"
-nextTitle: "Deploying with Docker"
+title: 'Configuration'
+description: 'Global runtime configuration, phases, environment loading, server engine selection, and cluster options in exis.config.ts.'
+nextUrl: '/docs/deployment'
+nextTitle: 'Deploying with Docker'
 ---
 
 # Configuration (`exis.config.ts`)
@@ -25,20 +25,20 @@ export default defineConfig({
   cors: {
     origin: ['https://example.com', 'https://admin.example.com'],
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   },
 
   logger: {
     level: 'info',
-    pretty: true
+    pretty: true,
   },
 
   helmet: {
     enabled: true,
-    xFrameOptions: 'SAMEORIGIN'
+    xFrameOptions: 'SAMEORIGIN',
   },
 
-  bodyLimit: 10 * 1024 * 1024 // 10MB
+  bodyLimit: 10 * 1024 * 1024, // 10MB
 })
 ```
 
@@ -53,7 +53,7 @@ import {
   defineConfig,
   PHASE_DEVELOPMENT_SERVER,
   PHASE_PRODUCTION_SERVER,
-  PHASE_TEST
+  PHASE_TEST,
 } from 'exisjs/config'
 
 export default async (phase: string, { defaultConfig }: any) => {
@@ -72,20 +72,20 @@ export default async (phase: string, { defaultConfig }: any) => {
     compression: !isDev && !isTest,
 
     cluster: {
-      workers: phase === PHASE_PRODUCTION_SERVER ? 'auto' : 1
-    }
+      workers: phase === PHASE_PRODUCTION_SERVER ? 'auto' : 1,
+    },
   })
 }
 ```
 
 ### Lifecycle Phase Constants
 
-| Constant | Value | Triggered By |
-| :--- | :--- | :--- |
-| `PHASE_DEVELOPMENT_SERVER` | `'phase-development-server'` | `exisjs dev` |
-| `PHASE_PRODUCTION_SERVER` | `'phase-production-server'` | `exisjs start` |
-| `PHASE_PRODUCTION_BUILD` | `'phase-production-build'` | `exisjs build` |
-| `PHASE_TEST` | `'phase-test'` | `exisjs test` / `NODE_ENV=test` |
+| Constant                   | Value                        | Triggered By                    |
+| :------------------------- | :--------------------------- | :------------------------------ |
+| `PHASE_DEVELOPMENT_SERVER` | `'phase-development-server'` | `exisjs dev`                    |
+| `PHASE_PRODUCTION_SERVER`  | `'phase-production-server'`  | `exisjs start`                  |
+| `PHASE_PRODUCTION_BUILD`   | `'phase-production-build'`   | `exisjs build`                  |
+| `PHASE_TEST`               | `'phase-test'`               | `exisjs test` / `NODE_ENV=test` |
 
 ---
 
@@ -108,9 +108,11 @@ import { tex } from 'exisjs/validator'
 export const env = tex
   .object({
     PORT: tex.number({ coerce: true, default: 4000 }),
-    NODE_ENV: tex.enum(['development', 'production', 'test'], { default: 'development' }),
+    NODE_ENV: tex.enum(['development', 'production', 'test'], {
+      default: 'development',
+    }),
     DATABASE_URL: tex.string(),
-    REDIS_URL: tex.string({ optional: true })
+    REDIS_URL: tex.string({ optional: true }),
   })
   .parse(process.env)
 ```
@@ -121,7 +123,7 @@ import { env } from './src/config/env'
 
 export default defineConfig({
   port: env.PORT,
-  env: env.NODE_ENV
+  env: env.NODE_ENV,
 })
 ```
 
@@ -131,44 +133,44 @@ export default defineConfig({
 
 ### Network & Transport
 
-| Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `port` | `number` | `4000` | Port number to bind the HTTP server to. |
-| `host` | `string` | `'0.0.0.0'` | Network host interface. |
-| `server` | `'auto' \| 'node' \| 'bun' \| 'uws'` | `'auto'` | Underlying server adapter engine. `'auto'` uses Bun under Bun, otherwise Node. `'uws'` needs uWebSockets.js, which is not on npm and not installed with `exisjs`: `npm install https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.71.0.tar.gz`. Without it, or on Linux with glibc older than 2.38 (such as the `node:24-slim` image; use `node:24-trixie-slim`), the server falls back to Node with a warning. |
-| `ssl` | `{ key: string \| Buffer, cert: string \| Buffer }` | `undefined` | SSL certificate credentials for native HTTPS. |
-| `http2` | `boolean` | `true` | Enables HTTP/2 (active when SSL is configured). |
-| `redirectHttp` | `boolean \| number` | `false` | Automatically redirects plaintext HTTP traffic to HTTPS. |
-| `trustProxy` | `boolean \| number \| 'cloudflare' \| { header, from? } \| { hops?, from }` | `false` | Trust proxy headers. A number `N` trusts the N closest hops, counting the socket peer; `'cloudflare'` trusts `CF-Connecting-IP` from Cloudflare addresses only; `{ header }` reads one named header; `from` (`'loopback'`, `'private'` or a list of addresses and ranges) trusts the headers only from those peers; `true` trusts every hop. Set here, it always wins over `TRUST_PROXY` in the environment, which never accepts `true`. See [Proxy & IP Address Resolution](/docs/requests#proxy--ip-address-resolution). |
-| `keepAlive` | `boolean \| KeepAliveConfig` | `false` | Configures socket keep-alive (`timeoutMs`, `headersTimeoutMs`, `maxRequests`). |
+| Option         | Type                                                                        | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| :------------- | :-------------------------------------------------------------------------- | :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `port`         | `number`                                                                    | `4000`      | Port number to bind the HTTP server to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `host`         | `string`                                                                    | `'0.0.0.0'` | Network host interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `server`       | `'auto' \| 'node' \| 'bun' \| 'uws'`                                        | `'auto'`    | Underlying server adapter engine. `'auto'` uses Bun under Bun, otherwise Node. `'uws'` needs uWebSockets.js, which is not on npm and not installed with `exisjs`: `npm install https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.71.0.tar.gz`. Without it, or on Linux with glibc older than 2.38 (such as the `node:24-slim` image; use `node:24-trixie-slim`), the server falls back to Node with a warning.                                                                                           |
+| `ssl`          | `{ key: string \| Buffer, cert: string \| Buffer }`                         | `undefined` | SSL certificate credentials for native HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `http2`        | `boolean`                                                                   | `true`      | Enables HTTP/2 (active when SSL is configured).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `redirectHttp` | `boolean \| number`                                                         | `false`     | Automatically redirects plaintext HTTP traffic to HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `trustProxy`   | `boolean \| number \| 'cloudflare' \| { header, from? } \| { hops?, from }` | `false`     | Trust proxy headers. A number `N` trusts the N closest hops, counting the socket peer; `'cloudflare'` trusts `CF-Connecting-IP` from Cloudflare addresses only; `{ header }` reads one named header; `from` (`'loopback'`, `'private'` or a list of addresses and ranges) trusts the headers only from those peers; `true` trusts every hop. Set here, it always wins over `TRUST_PROXY` in the environment, which never accepts `true`. See [Proxy & IP Address Resolution](/docs/requests#proxy--ip-address-resolution). |
+| `keepAlive`    | `boolean \| KeepAliveConfig`                                                | `false`     | Configures socket keep-alive (`timeoutMs`, `headersTimeoutMs`, `maxRequests`).                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Middleware Defaults & Security
 
-| Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `cors` | `boolean \| CorsConfig` | `false` | Global CORS policy, off until you set it: `{ origin: ['https://app.example.com'] }` lists the sites that may call the API, and `true` allows any site (`origin: '*'`). Can be overridden in boundaries or routes. `credentials: true` requires explicit origins: with `origin: '*'` it is ignored and a warning is logged, because browsers reject that combination. |
-| `helmet` | `boolean \| HelmetConfig` | `{ enabled: true }` | Security headers, including a same-origin `Content-Security-Policy`. `contentSecurityPolicy: false` sends no CSP; a string replaces the default. |
-| `authorization` | `AuthorizationConfig` | `{}` | `defaultPolicy: 'authenticated'` closes controller routes that declare no rule unless they are `@Public()`. `superUser: (user) => boolean` lets matching users pass every `@Roles` / `@Permissions` rule. |
-| `errors` | `{ legacyFields?: boolean }` | `{}` | `legacyFields: true` adds the pre-0.9 duplicate fields to error bodies. Deprecated. |
-| `compression` | `boolean` | `false` | Gzip/Brotli HTTP response compression. |
-| `bodyLimit` | `number` | `10485760` (10MB) | Maximum request payload body size in bytes. |
-| `requestTimeout` | `number` | `60000` (60 s) | Milliseconds a client has to send the whole request, headers and body. A client sending a body a few bytes at a time is cut off after this. Raise it for large uploads over slow connections; `0` turns it off. Applies on Node.js, uWebSockets.js and Bun. |
-| `env` | `'development' \| 'production' \| 'test'` | `NODE_ENV`, else `'production'` | Only `development` sends error messages and stack traces to clients and loads routes lazily. `exisjs dev` sets it; a server started with plain `node` or `tsx` and no `NODE_ENV` runs as production. |
-| `blockSuspiciousProbes` | `boolean \| BlockProbesOptions` | `false` | Blocks known vulnerability scanners and malicious probes (`.php`, `wp-admin`). |
-| `etag` | `boolean` | `false` | Weak ETags on successful GET/HEAD responses, with `304 Not Modified` for a matching `If-None-Match`. See [Caching & Conditional Requests](/docs/responses#caching--conditional-requests-etag-304-412). |
-| `transformResponse` | `boolean \| Function` | `false` | Standardizes handler response payload envelopes. |
+| Option                  | Type                                      | Default                         | Description                                                                                                                                                                                                                                                                                                                                                          |
+| :---------------------- | :---------------------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cors`                  | `boolean \| CorsConfig`                   | `false`                         | Global CORS policy, off until you set it: `{ origin: ['https://app.example.com'] }` lists the sites that may call the API, and `true` allows any site (`origin: '*'`). Can be overridden in boundaries or routes. `credentials: true` requires explicit origins: with `origin: '*'` it is ignored and a warning is logged, because browsers reject that combination. |
+| `helmet`                | `boolean \| HelmetConfig`                 | `{ enabled: true }`             | Security headers, including a same-origin `Content-Security-Policy`. `contentSecurityPolicy: false` sends no CSP; a string replaces the default.                                                                                                                                                                                                                     |
+| `authorization`         | `AuthorizationConfig`                     | `{}`                            | `defaultPolicy: 'authenticated'` closes controller routes that declare no rule unless they are `@Public()`. `superUser: (user) => boolean` lets matching users pass every `@Roles` / `@Permissions` rule.                                                                                                                                                            |
+| `errors`                | `{ legacyFields?: boolean }`              | `{}`                            | `legacyFields: true` adds the pre-0.9 duplicate fields to error bodies. Deprecated.                                                                                                                                                                                                                                                                                  |
+| `compression`           | `boolean`                                 | `false`                         | Gzip/Brotli HTTP response compression.                                                                                                                                                                                                                                                                                                                               |
+| `bodyLimit`             | `number`                                  | `10485760` (10MB)               | Maximum request payload body size in bytes.                                                                                                                                                                                                                                                                                                                          |
+| `requestTimeout`        | `number`                                  | `60000` (60 s)                  | Milliseconds a client has to send the whole request, headers and body. A client sending a body a few bytes at a time is cut off after this. Raise it for large uploads over slow connections; `0` turns it off. Applies on Node.js, uWebSockets.js and Bun.                                                                                                          |
+| `env`                   | `'development' \| 'production' \| 'test'` | `NODE_ENV`, else `'production'` | Only `development` sends error messages and stack traces to clients and loads routes lazily. `exisjs dev` sets it; a server started with plain `node` or `tsx` and no `NODE_ENV` runs as production.                                                                                                                                                                 |
+| `blockSuspiciousProbes` | `boolean \| BlockProbesOptions`           | `false`                         | Blocks known vulnerability scanners and malicious probes (`.php`, `wp-admin`).                                                                                                                                                                                                                                                                                       |
+| `etag`                  | `boolean`                                 | `false`                         | Weak ETags on successful GET/HEAD responses, with `304 Not Modified` for a matching `If-None-Match`. See [Caching & Conditional Requests](/docs/responses#caching--conditional-requests-etag-304-412).                                                                                                                                                               |
+| `transformResponse`     | `boolean \| Function`                     | `false`                         | Standardizes handler response payload envelopes.                                                                                                                                                                                                                                                                                                                     |
 
 ### Logging & Diagnostics
 
-| Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `logger` | `boolean \| LoggerConfig` | `false` | Pino logger settings (`level`, `pretty`, `redact`), and `quietPaths`: paths whose successful requests log at `debug`, like the built-in health probes (`/health`, `/_health`, `/_ready`). A `/_ready` `503` during shutdown logs at `info`, because it is intended. |
-| `debugRouting` | `boolean` | `false` | Outputs detailed route resolution logs per request in development. |
-| `asyncContext` | `boolean` | `false` | Enables `AsyncLocalStorage` context tracking (`getContext()`). |
-| `docs` / `swagger` | `boolean \| SwaggerConfig` | `{ enabled: false }` | OpenAPI 3.1 specification and Swagger UI endpoint generation. Served in every environment when enabled; the project template uses `enabled: process.env.NODE_ENV !== 'production'` so published API docs do not help attackers. |
-| `healthcheck` | `boolean \| HealthCheckConfig` | `{ enabled: false }` | `path` (`/_health`): liveness, runs `checks`. `readyPath` (`/_ready`, `false` to disable): readiness, `503` unless `checks` pass, registered databases are healthy and the app is not shutting down. `drainMs` (2000 in production, else 0): on shutdown, how long `/_ready` answers `503` before the server stops accepting connections. |
-| `metrics` | `boolean \| MetricsConfig` | `{ enabled: false }` | Prometheus metrics endpoint (`path: '/metrics'`). See [Prometheus Metrics](#prometheus-metrics). |
-| `telemetry` | `boolean \| TelemetryConfig` | `{ enabled: false }` | OpenTelemetry tracing and metrics export. |
+| Option             | Type                           | Default              | Description                                                                                                                                                                                                                                                                                                                               |
+| :----------------- | :----------------------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `logger`           | `boolean \| LoggerConfig`      | `false`              | Pino logger settings (`level`, `pretty`, `redact`), and `quietPaths`: paths whose successful requests log at `debug`, like the built-in health probes (`/health`, `/_health`, `/_ready`). A `/_ready` `503` during shutdown logs at `info`, because it is intended.                                                                       |
+| `debugRouting`     | `boolean`                      | `false`              | Outputs detailed route resolution logs per request in development.                                                                                                                                                                                                                                                                        |
+| `asyncContext`     | `boolean`                      | `false`              | Enables `AsyncLocalStorage` context tracking (`getContext()`).                                                                                                                                                                                                                                                                            |
+| `docs` / `swagger` | `boolean \| SwaggerConfig`     | `{ enabled: false }` | OpenAPI 3.1 specification and Swagger UI endpoint generation. Served in every environment when enabled; the project template uses `enabled: process.env.NODE_ENV !== 'production'` so published API docs do not help attackers.                                                                                                           |
+| `healthcheck`      | `boolean \| HealthCheckConfig` | `{ enabled: false }` | `path` (`/_health`): liveness, runs `checks`. `readyPath` (`/_ready`, `false` to disable): readiness, `503` unless `checks` pass, registered databases are healthy and the app is not shutting down. `drainMs` (2000 in production, else 0): on shutdown, how long `/_ready` answers `503` before the server stops accepting connections. |
+| `metrics`          | `boolean \| MetricsConfig`     | `{ enabled: false }` | Prometheus metrics endpoint (`path: '/metrics'`). See [Prometheus Metrics](#prometheus-metrics).                                                                                                                                                                                                                                          |
+| `telemetry`        | `boolean \| TelemetryConfig`   | `{ enabled: false }` | OpenTelemetry tracing and metrics export.                                                                                                                                                                                                                                                                                                 |
 
 ### Concurrency & Clustering
 
@@ -178,8 +180,8 @@ import { defineConfig } from 'exisjs/config'
 export default defineConfig({
   cluster: {
     // 1 (single-threaded), 'safe' (up to 2 cores), 'auto'/'max' (all available CPU cores)
-    workers: 'auto'
-  }
+    workers: 'auto',
+  },
 })
 ```
 
@@ -215,21 +217,22 @@ export default defineConfig({
     paths: ['src', '.env'],
     ignore: [/tests\//, 'temp/**'],
     extensions: ['.ts', '.tsx', '.js', '.json'],
-    debounceMs: 250
+    debounceMs: 250,
   },
 
   dev: {
     usePolling: false, // The default. Set to true for network drives, WSL mounts and Docker volumes
     interval: 100,
     lazyRoutes: true, // false loads every route at startup, as in production
-    strictPort: false // true: stop if the port is taken, instead of using the next free one
-  }
+    strictPort: false, // true: stop if the port is taken, instead of using the next free one
+  },
 })
 ```
 
 ### Automatically Excluded Artifacts
 
 ExisJS automatically excludes build output and temp folders from triggering watcher reloads:
+
 - **Anywhere**: `node_modules`, dot-folders such as `.git`, `.exis` and `.cache` (not `.env` files), `tmp` and `temp` folders, `__tests__`, `*.test.ts` and `*.spec.ts`, and one-off scripts named `tmp-*` or `scratch-*`.
 - **At the project root only**: `dist`, `build`, `out`, `test`, `tests`, `coverage`, `downloads`, `storage`, `uploads`, `logs`, `data`, `fixtures`, `reports`, `artifacts`, `public`. A source folder with one of these names, such as `src/http/api/reports`, still reloads.
 - **Files**: `.log`, `.sqlite`, `.db`, images, media, archives, documents, `.csv`, `.md`, `package-lock.json`, `*.d.ts`.
@@ -243,7 +246,12 @@ Every reload prints the file and what happened to it, for example `reloading: sr
 ```json filename=".exis/dev-status.json"
 {
   "status": "error",
-  "server": { "port": 4000, "pid": 21308, "startedAt": "2026-11-13T09:46:58.455Z", "restarts": 2 },
+  "server": {
+    "port": 4000,
+    "pid": 21308,
+    "startedAt": "2026-11-13T09:46:58.455Z",
+    "restarts": 2
+  },
   "serverError": null,
   "typeErrors": ["src/http/api/reports/service.ts(1,40): error TS2322: ..."],
   "updatedAt": "2026-11-13T09:47:03.120Z"
@@ -266,18 +274,29 @@ export default defineConfig({
 })
 ```
 
-| Metric | Type | Labels |
-| :--- | :--- | :--- |
-| `http_requests_total` | counter | `method`, `route`, `status` |
-| `http_request_duration_seconds` | histogram (5 ms to 10 s) | `method`, `route` |
-| `http_requests_in_flight` | gauge | |
-| `process_resident_memory_bytes`, `nodejs_heap_used_bytes` | gauge | `worker` in cluster mode |
-| `nodejs_eventloop_lag_p99_seconds` | gauge | `worker` in cluster mode |
-| `process_start_time_seconds` | gauge | `worker` in cluster mode |
+| Metric                                                                               | Type                       | Labels                                                         |
+| :----------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------------- |
+| `http_requests_total`                                                                | counter                    | `method`, `route`, `status`                                    |
+| `http_request_duration_seconds`                                                      | histogram (5 ms to 10 s)   | `method`, `route`                                              |
+| `http_requests_in_flight`                                                            | gauge                      |                                                                |
+| `process_resident_memory_bytes`, `nodejs_heap_used_bytes`, `nodejs_heap_total_bytes` | gauge                      | `worker` in cluster mode                                       |
+| `nodejs_eventloop_lag_p99_seconds`                                                   | gauge                      | `worker` in cluster mode                                       |
+| `process_start_time_seconds`                                                         | gauge                      | `worker` in cluster mode                                       |
+| `exis_queue_waiting_requests`                                                        | gauge                      | (only with `queue`)                                            |
+| `exis_queue_rejected_total`                                                          | counter                    | (only with `queue`): 503s for a full queue or a timed-out wait |
+| `exis_databases_registered`, `exis_databases_connected`                              | gauge                      | `worker` in cluster mode (only with registered databases)      |
+| `exis_database_up`                                                                   | gauge, 1 or 0              | `database`                                                     |
+| `exis_database_health_check_seconds`                                                 | gauge                      | `database`                                                     |
+| `exis_cron_runs_total`, `exis_cron_failures_total`                                   | counter                    | `job`                                                          |
+| `exis_cron_running`                                                                  | gauge, 1 or 0              | `job`                                                          |
+| `exis_cron_run_duration_seconds`                                                     | summary (`_sum`, `_count`) | `job`                                                          |
 
 - **`route` is the route pattern** (`/users/:id`), never the requested URL, so the number of series stays bounded. Requests that match no route are counted under `(unmatched)`.
 - **Status `499`** counts requests whose client disconnected before the response finished.
-- **Cluster mode:** a scrape can reach any worker; that worker collects the numbers of every worker through the primary process, so the request counters are always the whole server's. Memory and event-loop lag are reported per worker.
+- **Cluster mode:** a scrape can reach any worker; that worker collects the numbers of every worker through the primary process, so the request, queue and cron counters are always the whole server's. Memory, event-loop lag and database connection counts are reported per worker.
+- **Database health** (`exis_database_up`) runs the same checks as `/_ready`, in the process that answers the scrape; concurrent probes and scrapes share one round of checks. A failed cron run counts once in `exis_cron_failures_total`, after its retries.
+- **No cost per request beyond the request series:** queue, database and cron numbers are read when `/metrics` is scraped. With metrics off, nothing is measured.
+- **Scrapes skip the `queue`:** a request to the metrics path never waits in, or is rejected by, the backpressure queue, so an overloaded server can still be observed.
 - **Keep the endpoint private.** It lists every route of the API. Expose it only on an internal network, or block it at the proxy for public traffic.
 
 ---
@@ -296,11 +315,11 @@ const metricsPlugin = defineModule({
     app.get('/metrics/live', (req, res) => {
       res.json({ memory: process.memoryUsage() })
     })
-  }
+  },
 })
 
 export default defineConfig({
-  plugins: [metricsPlugin]
+  plugins: [metricsPlugin],
 })
 ```
 
