@@ -35,7 +35,24 @@ jobs:
       - name: Run Tests
         run: npm run test
 
-      # A prerelease must never move `latest` (docs/RELEASING.md): the npm
+      # The four packages are released as one version group: a package left
+      # on an old version would be silently skipped below
+      - name: Check package versions match the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          EXPECTED="${TAG#v}"
+          FAILED=0
+          for PKG in exisjs cli create fetch; do
+            VERSION=$(node -p "require('./packages/$PKG/package.json').version")
+            if [ "$VERSION" != "$EXPECTED" ]; then
+              echo "packages/$PKG is at $VERSION, the tag $TAG needs $EXPECTED"
+              FAILED=1
+            fi
+          done
+          exit $FAILED
+
+      # A prerelease must never move `latest` (CONTRIBUTING.md): the npm
       # tag comes from the version, -alpha -> alpha, -beta -> beta, -rc -> next
       - name: Choose the npm tag
         run: |

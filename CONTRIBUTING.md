@@ -188,7 +188,7 @@ How:
 
 ## Release Process (Maintainers)
 
-1. Set the same version in `packages/exisjs`, `packages/create`, `packages/fetch` and the root `package.json`, update the `exisjs` version that `create-exisjs` scaffolds (`packages/create/src/templates.ts`), and run `npm install` to refresh the lockfile.
+1. Set the same version in `packages/exisjs`, `packages/cli`, `packages/create`, `packages/fetch` and the root `package.json` (the four packages are one version group; the publish workflow refuses a tag that does not match all four), update the `exisjs` version that `create-exisjs` scaffolds (`packages/create/src/templates.ts`), and run `npm install` to refresh the lockfile.
 2. Write the release notes in `changelog/vX.Y/vX.Y.Z.md`, and add the release to `CHANGELOG.md` and to the table in `changelog/README.md`. Breaking changes go first, with an upgrade guide.
 3. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run verify:examples`.
 4. For minor and major releases, regenerate the published benchmarks on a quiet machine: `npm run bench -- --write`.
