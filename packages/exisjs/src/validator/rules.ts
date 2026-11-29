@@ -1004,6 +1004,11 @@ export function dedupeItems(items: any[]): any[] {
 
 function arrayCheck(item: FieldRule, m: Modifiers): Check {
   const checkItem = nullableCheck(item)
+  // An optional item may be undefined, as its type says (S9)
+  const holes =
+    item.optional &&
+    item.defaultRef === undefined &&
+    item.defaultValue === undefined
   const toArray = m.coerce ? coerceArrayInput : normalizeArrayInput
   return (v) => {
     if (!Array.isArray(v)) v = toArray(v)
@@ -1017,7 +1022,7 @@ function arrayCheck(item: FieldRule, m: Modifiers): Check {
     let out: any[] = new Array(v.length)
     for (let i = 0; i < v.length; i++) {
       try {
-        out[i] = checkItem(v[i])
+        out[i] = holes && v[i] === undefined ? undefined : checkItem(v[i])
       } catch (err) {
         prefixPath(err, i)
       }
