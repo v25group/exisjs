@@ -41,82 +41,119 @@ export interface ParsedCronPattern {
   daysOfMonth: Set<number>
   months: Set<number>
   daysOfWeek: Set<number>
+  /**
+   * The day-of-month field was written starting with `*` (or `?`). When
+   * both day fields are restricted, a day matches if EITHER one matches,
+   * as in crontab(5). Left out, it is worked out from the set.
+   */
+  daysOfMonthStar?: boolean
+  /** The day-of-week field was written starting with `*` (or `?`). */
+  daysOfWeekStar?: boolean
 }
 
 /**
- * Parses a single cron field expression (e.g. `*`, `1,2,5`, `10-20`, `* /5`, `L`, `W`).
+ * Parses a single cron field expression (e.g. `*`, `1,2,5`, `10-20`,
+ * `* /5`, `1-9/2`). With `weekday`, 7 is accepted as Sunday anywhere
+ * (single values, ranges, steps) and folded to 0 after expansion.
  */
 function parseField(
   field: string,
   min: number,
   max: number,
-  aliases?: Record<string, number>
+  aliases?: Record<string, number>,
+  weekday = false
 ): Set<number> {
-  const result = new Set<number>()
   const str = field.trim().toLowerCase()
+  const hi = weekday ? 7 : max
+  const expanded = new Set<number>()
 
-  if (!str) return result
+  if (!str) return expanded
 
-  let normalized = str
-  if (aliases) {
-    for (const [alias, val] of Object.entries(aliases)) {
-      normalized = normalized.replace(new RegExp(alias, 'g'), String(val))
+  const isName = (tok: string): boolean =>
+    !!aliases && Object.prototype.hasOwnProperty.call(aliases, tok)
+
+  const value = (tok: string, part: string): number => {
+    if (isName(tok)) return aliases![tok]
+    const v = /^\d+$/.test(tok) ? parseInt(tok, 10) : NaN
+    if (isNaN(v) || v < min || v > hi) {
+      throw new Error(`Invalid cron value: ${part} (expected ${min}-${hi})`)
     }
+    return v
   }
 
-  const parts = normalized.split(',')
-  for (const part of parts) {
+  const range = (rangeStr: string, part: string): [number, number] => {
+    const bounds = rangeStr.split('-')
+    if (bounds.length !== 2) {
+      throw new Error(`Invalid cron range: ${part} (min: ${min}, max: ${hi})`)
+    }
+    const s = value(bounds[0], part)
+    let e = value(bounds[1], part)
+    // `MON-SUN`: Sunday written as the end of a range means 7
+    if (weekday && e === 0 && s > 0 && isName(bounds[1])) e = 7
+    if (s > e) {
+      throw new Error(`Invalid cron range: ${part} (min: ${min}, max: ${hi})`)
+    }
+    return [s, e]
+  }
+
+  for (const part of str.split(',')) {
     if (part === '*' || part === '?') {
-      for (let i = min; i <= max; i++) result.add(i)
+      for (let i = min; i <= max; i++) expanded.add(i)
     } else if (part.includes('/')) {
-      const [rangeStr, stepStr] = part.split('/')
-      const step = parseInt(stepStr, 10)
-      if (isNaN(step) || step <= 0) {
+      const [rangeStr, stepStr, extra] = part.split('/')
+      const step = /^\d+$/.test(stepStr ?? '') ? parseInt(stepStr, 10) : NaN
+      if (extra !== undefined || isNaN(step) || step <= 0) {
         throw new Error(`Invalid cron step: ${part}`)
       }
 
       let start = min
       let end = max
-      if (rangeStr && rangeStr !== '*' && rangeStr !== '?') {
-        if (rangeStr.includes('-')) {
-          const [s, e] = rangeStr.split('-').map((v) => parseInt(v, 10))
-          start = isNaN(s) ? min : s
-          end = isNaN(e) ? max : e
-        } else {
-          start = parseInt(rangeStr, 10)
-        }
+      if (rangeStr === '*' || rangeStr === '?') {
+        // whole field (for weekdays 0-6, so 0 and 7 are not both counted)
+      } else if (rangeStr.includes('-')) {
+        ;[start, end] = range(rangeStr, part)
+      } else {
+        start = value(rangeStr, part)
+        end = hi
       }
 
-      for (let i = start; i <= end; i += step) {
-        if (i >= min && i <= max) result.add(i)
-      }
+      for (let i = start; i <= end; i += step) expanded.add(i)
     } else if (part.includes('-')) {
-      const [sStr, eStr] = part.split('-')
-      const s = parseInt(sStr, 10)
-      const e = parseInt(eStr, 10)
-      if (isNaN(s) || isNaN(e) || s > e || s < min || e > max) {
-        throw new Error(
-          `Invalid cron range: ${part} (min: ${min}, max: ${max})`
-        )
-      }
-      for (let i = s; i <= e; i++) result.add(i)
+      const [s, e] = range(part, part)
+      for (let i = s; i <= e; i++) expanded.add(i)
     } else {
-      const val = parseInt(part, 10)
-      if (isNaN(val) || val < min || val > max) {
-        if (min === 0 && max === 6 && val === 7) {
-          result.add(0)
-        } else {
-          throw new Error(
-            `Invalid cron value: ${part} (expected ${min}-${max})`
-          )
-        }
-      } else {
-        result.add(val)
-      }
+      expanded.add(value(part, part))
     }
   }
 
+  if (!weekday) return expanded
+  const result = new Set<number>()
+  for (const v of expanded) result.add(v === 7 ? 0 : v)
   return result
+}
+
+/** crontab(5): a day field counts as unrestricted when it starts with `*`. */
+function isStarField(field: string): boolean {
+  const f = field.trim()
+  return f.startsWith('*') || f.startsWith('?')
+}
+
+/**
+ * Whether a local date matches the pattern's month and day fields. When
+ * both day fields are restricted, either may match (crontab semantics);
+ * when one is `*`, only the other applies.
+ */
+export function matchesCronDay(
+  pattern: ParsedCronPattern,
+  date: { month: number; day: number; dayOfWeek: number }
+): boolean {
+  if (!pattern.months.has(date.month)) return false
+  const domStar = pattern.daysOfMonthStar ?? pattern.daysOfMonth.size >= 31
+  const dowStar = pattern.daysOfWeekStar ?? pattern.daysOfWeek.size >= 7
+  const domMatch = pattern.daysOfMonth.has(date.day)
+  const dowMatch = pattern.daysOfWeek.has(date.dayOfWeek)
+  if (domStar || dowStar) return domMatch && dowMatch
+  return domMatch || dowMatch
 }
 
 /**
@@ -154,7 +191,9 @@ export function parseCronExpression(expression: string): ParsedCronPattern {
     hours: parseField(hourStr, 0, 23),
     daysOfMonth: parseField(domStr, 1, 31),
     months: parseField(monthStr, 1, 12, MONTH_NAMES),
-    daysOfWeek: parseField(dowStr, 0, 6, DAY_NAMES),
+    daysOfWeek: parseField(dowStr, 0, 6, DAY_NAMES, true),
+    daysOfMonthStar: isStarField(domStr),
+    daysOfWeekStar: isStarField(dowStr),
   }
 }
 
@@ -279,11 +318,7 @@ export function getNextCronDate(
     // Wrong day: go to the start of the next local day. Jumping a fixed
     // number of hours instead can land past the matching hour of the right
     // day and skip it (a monthly job then waits a month longer).
-    if (
-      !parsed.months.has(parts.month) ||
-      !parsed.daysOfMonth.has(parts.day) ||
-      !parsed.daysOfWeek.has(parts.dayOfWeek)
-    ) {
+    if (!matchesCronDay(parsed, parts)) {
       const intoDay =
         (parts.hour * 3600 + parts.minute * 60 + parts.second) * 1000
       current.setTime(current.getTime() - intoDay + 24 * HOUR)

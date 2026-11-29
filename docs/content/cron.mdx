@@ -232,6 +232,16 @@ CronExpression.EVERY_MONTH             // '0 0 1 * *'
 CronExpression.EVERY_YEAR              // '0 0 1 1 *'
 ```
 
+### Expression Syntax
+
+Expressions have 5 fields (`minute hour day-of-month month day-of-week`) or 6 with seconds first. Each field accepts `*`, single values, lists (`1,15`), ranges (`1-5`) and steps (`*/15`, `1-30/2`). Months accept `JAN`-`DEC` and weekdays `SUN`-`SAT`.
+
+- **Day of week:** `0` and `7` both mean Sunday, also inside ranges, lists and steps: `5-7` is Friday, Saturday and Sunday, and `1-7` is every day. Values above 7 are an error.
+- **Day of month and day of week together:** when both fields are restricted (neither starts with `*`), a day matches if **either** field matches, as in crontab(5). `0 0 1,15 * FRI` runs on the 1st, the 15th and every Friday. When one of the two fields is `*`, only the other one applies: `0 0 1 * *` runs on the 1st, `0 0 * * MON` on Mondays.
+
+> [!IMPORTANT]
+> **Changed in 0.11.0.** Before 0.11.0 a day had to match both fields, so `0 0 1 * MON` ran only when the 1st was a Monday. It now runs on the 1st and on every Monday, like crontab, node-cron and croner. To run only on a 1st that is a Monday, schedule `0 0 1 * *` and check the weekday in the job. Weekday ranges and steps that include `7` (such as `1-7` or `5-7`) used to be rejected and now work.
+
 ---
 
 ## Core Reliability Guarantees
