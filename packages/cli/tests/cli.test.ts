@@ -77,15 +77,32 @@ describe('CLI Commands', () => {
   })
 
   describe('generateController', () => {
-    it('scaffolds a route feature slice', async () => {
+    it('scaffolds a route feature slice with a named file', async () => {
       await generateController('users', tmpDir)
 
       const apiDir = path.join(tmpDir, 'src', 'http', 'users')
       expect(fs.existsSync(apiDir)).toBe(true)
-      expect(fs.existsSync(path.join(apiDir, 'route.ts'))).toBe(true)
+      expect(fs.existsSync(path.join(apiDir, 'users.route.ts'))).toBe(true)
+      expect(fs.existsSync(path.join(apiDir, 'route.ts'))).toBe(false)
 
-      const routeCode = fs.readFileSync(path.join(apiDir, 'route.ts'), 'utf8')
+      const routeCode = fs.readFileSync(
+        path.join(apiDir, 'users.route.ts'),
+        'utf8'
+      )
       expect(routeCode).toContain('controller')
+    })
+
+    it('names a nested route file after its last segment', async () => {
+      await generateController('admin/teams', tmpDir)
+      const dir = path.join(tmpDir, 'src', 'http', 'admin', 'teams')
+      expect(fs.existsSync(path.join(dir, 'teams.route.ts'))).toBe(true)
+    })
+
+    it('writes route.ts with { plain: true }', async () => {
+      await generateController('plainusers', tmpDir, { plain: true })
+      const dir = path.join(tmpDir, 'src', 'http', 'plainusers')
+      expect(fs.existsSync(path.join(dir, 'route.ts'))).toBe(true)
+      expect(fs.existsSync(path.join(dir, 'plainusers.route.ts'))).toBe(false)
     })
 
     it('handles generating a route that already exists', async () => {
@@ -105,11 +122,17 @@ describe('CLI Commands', () => {
   })
 
   describe('generateSchema, Boundary & Resource', () => {
-    it('generates a schema.ts using tex validator', async () => {
+    it('generates posts.schema.ts using tex validator', async () => {
       const { generateSchema } = await import('../src/commands/generate')
       await generateSchema('posts', tmpDir)
 
-      const schemaFile = path.join(tmpDir, 'src', 'http', 'posts', 'schema.ts')
+      const schemaFile = path.join(
+        tmpDir,
+        'src',
+        'http',
+        'posts',
+        'posts.schema.ts'
+      )
       expect(fs.existsSync(schemaFile)).toBe(true)
 
       const content = fs.readFileSync(schemaFile, 'utf8')
@@ -117,7 +140,7 @@ describe('CLI Commands', () => {
       expect(content).toContain('PostsParamsSchema')
     })
 
-    it('generates a boundary.ts file', async () => {
+    it('generates admin.boundary.ts', async () => {
       const { generateBoundary } = await import('../src/commands/generate')
       await generateBoundary('admin', tmpDir)
 
@@ -126,7 +149,7 @@ describe('CLI Commands', () => {
         'src',
         'http',
         'admin',
-        'boundary.ts'
+        'admin.boundary.ts'
       )
       expect(fs.existsSync(boundaryFile)).toBe(true)
 
@@ -134,19 +157,28 @@ describe('CLI Commands', () => {
       expect(content).toContain('defineBoundary')
     })
 
-    it('generates a full resource slice (schema, service, route)', async () => {
+    it('generates a plain resource slice with { plain: true }', async () => {
       const { generateResource } = await import('../src/commands/generate')
-      await generateResource('articles', tmpDir)
+      await generateResource('articles', tmpDir, { plain: true })
 
       const dir = path.join(tmpDir, 'src', 'http', 'articles')
       expect(fs.existsSync(path.join(dir, 'schema.ts'))).toBe(true)
       expect(fs.existsSync(path.join(dir, 'service.ts'))).toBe(true)
       expect(fs.existsSync(path.join(dir, 'route.ts'))).toBe(true)
+      expect(fs.existsSync(path.join(tmpDir, 'src/models/Articles.ts'))).toBe(
+        true
+      )
+      const routeContent = fs.readFileSync(path.join(dir, 'route.ts'), 'utf8')
+      expect(routeContent).toContain("from './service'")
+      expect(routeContent).toContain("from './schema'")
     })
 
-    it('generates a named resource slice with --named (e.g. user.route.ts, user.schema.ts)', async () => {
+    it('generates a named resource slice by default (products.route.ts, products.schema.ts)', async () => {
       const { generateResource } = await import('../src/commands/generate')
-      await generateResource('products', tmpDir, { named: true })
+      await generateResource('products', tmpDir)
+      expect(
+        fs.existsSync(path.join(tmpDir, 'src/models/products.model.ts'))
+      ).toBe(true)
 
       const dir = path.join(tmpDir, 'src', 'http', 'products')
       expect(fs.existsSync(path.join(dir, 'products.schema.ts'))).toBe(true)

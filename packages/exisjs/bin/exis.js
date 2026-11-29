@@ -45,6 +45,28 @@ try {
     paths: [process.cwd(), __dirname],
   })
 } catch {
+  // `exisjs db sync|seed` is a deploy step: without the CLI it runs the
+  // built app (.exis/server), the same output `exisjs start` runs
+  if (command === 'db') {
+    const [task, ...rest] = args
+    const options = {}
+    for (let i = 0; i < rest.length; i++) {
+      const [flag, inline] = rest[i].split('=')
+      if (flag === '-m' || flag === '--mode') options.mode = inline ?? rest[++i]
+      else if (flag === '--built') continue
+      else {
+        console.error(`Unknown option for exisjs db: ${rest[i]}`)
+        process.exit(1)
+      }
+    }
+    require('../dist/lib/db-command.js')
+      .runBuiltDbTask(task ?? '', options)
+      .catch((err) => {
+        console.error(err)
+        process.exit(1)
+      })
+    return
+  }
   console.error(
     `\n  \`exisjs ${command ?? ''}\` is in the @exisjs/cli package, which is not installed.\n` +
       '  Install it as a development dependency:\n\n' +

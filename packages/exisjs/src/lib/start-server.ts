@@ -70,77 +70,9 @@ async function start() {
     const url = pathToFileURL(entryFile).href
     const mod = await dynamicImport(url)
 
-    // Support declarative `export default exis({ ... })` or `@Server` classes
-    let app = mod.default || mod.app
-    if (
-      app &&
-      !app._isExisAppDefinition &&
-      typeof app.create !== 'function' &&
-      app.default
-    ) {
-      app = app.default
-    }
-    let instance: import('../server/app.js').App | null = null
-    const { setActiveAppInstance } = await import('../server/app.js')
-
-    if (app && app._isExisAppDefinition) {
-      // It's a functional ExisAppDefinition from exis({})
-      const AppClass = (await import('../server/app.js')).App
-      instance = new AppClass(app.options)
-      if (app.options.onStart) {
-        instance.onStartHook = app.options.onStart
-      }
-      if (app.options.onReady) {
-        instance.onReadyHook = app.options.onReady
-      }
-      if (app.options.onClose) {
-        instance.onCloseHook = app.options.onClose
-      }
-      app = instance
-      setActiveAppInstance(instance)
-    }
-    // Check if it's a class decorated with @Server
-    else if (
-      app &&
-      typeof app === 'function' &&
-      app.prototype &&
-      app.prototype[Symbol.for('exisjs:server_config')]
-    ) {
-      const serverConfig = app.prototype[Symbol.for('exisjs:server_config')]
-      const AppClass = (await import('../server/app.js')).App
-      instance = new AppClass({
-        plugins: serverConfig.plugins,
-      })
-
-      const serverInstance = new app()
-      if (serverConfig.providers) {
-        for (const p of serverConfig.providers) {
-          if (Array.isArray(p)) {
-            instance.provide(p[0], p[1])
-          } else {
-            instance.provide(p, p)
-          }
-        }
-      }
-
-      instance.onStartHook = async () => {
-        if (typeof serverInstance.onStart === 'function') {
-          await serverInstance.onStart(instance)
-        }
-      }
-      if (typeof serverInstance.onReady === 'function') {
-        instance.onReadyHook = () => serverInstance.onReady(instance)
-      }
-
-      instance.onCloseHook = async () => {
-        if (typeof serverInstance.onClose === 'function') {
-          await serverInstance.onClose(instance!)
-        }
-      }
-
-      app = instance
-      setActiveAppInstance(instance)
-    }
+    // `export default exis({ ... })`, an @Server class or an App instance
+    const { resolveAppFromModule } = await import('../server/resolve-app.js')
+    const app: any = await resolveAppFromModule(mod)
 
     if (
       app &&

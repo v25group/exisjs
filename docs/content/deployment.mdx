@@ -132,16 +132,78 @@ export default defineConfig({
 
 ---
 
+## Database steps in the release phase
+
+Indexes and default data belong to a release, not to a server start. Put them in `src/database/sync.ts` and `src/database/seed.ts` (see [`exisjs db`](/docs/cli/commands#exisjs-db)) and run both once per deploy, **before the new version starts**:
+
+```sh
+npx exisjs db sync && npx exisjs db seed
+```
+
+Each command boots the app without listening (`.env`, config, `onStart`, the registered databases), runs the step, disconnects and exits with code `0`, or `1` with the error. A non-zero exit stops the deploy on every platform below, so the old version keeps serving.
+
+The runtime image above has no CLI and no source, and that is enough: `exisjs db` comes from the `exisjs` runtime too, and runs the build output, `.exis/server/src/database/sync.js` and `seed.js`. Wherever both the source and the CLI are present, add `--built` to run exactly what was built. If a prune removed the `exisjs` command link, run `node node_modules/exisjs/bin/exis.js db sync` instead.
+
+**Docker.** Run the new image once, with the production environment, before replacing the running containers:
+
+```sh
+docker run --rm --env-file .env.production my-api:new npx exisjs db sync
+docker run --rm --env-file .env.production my-api:new npx exisjs db seed
+```
+
+With Compose, a one-shot service that the app waits for:
+
+```yaml filename="compose.yaml"
+services:
+  release:
+    image: my-api
+    command: sh -c "npx exisjs db sync && npx exisjs db seed"
+    env_file: .env.production
+  api:
+    image: my-api
+    env_file: .env.production
+    depends_on:
+      release:
+        condition: service_completed_successfully
+```
+
+**Railway.** Set the service's **Pre-deploy Command** (Settings → Deploy) to `npx exisjs db sync --built && npx exisjs db seed --built`, or in `railway.json`:
+
+```json filename="railway.json"
+{
+  "deploy": {
+    "preDeployCommand": ["npx exisjs db sync --built && npx exisjs db seed --built"],
+    "startCommand": "node .exis/server/main.js"
+  }
+}
+```
+
+It runs after the build, with the service's variables, before the new deployment receives traffic.
+
+**DigitalOcean App Platform.** Add a pre-deploy job to the app spec. It runs from the same build, with the app's environment variables:
+
+```yaml filename=".do/app.yaml"
+jobs:
+  - name: release
+    kind: PRE_DEPLOY
+    run_command: npx exisjs db sync --built && npx exisjs db seed --built
+    # same source / dockerfile_path and envs as the service
+```
+
+Then remove the index and seed code from `onStart` and `onReady`, so instances start without it. `exisjs doctor` points at what's left in `onStart`.
+
+---
+
 ## Database migrations and scripts
 
-The runtime image has no source files and no CLI, so run one-off tasks from the build stage, which has the whole project and toolchain:
+Schema migrations from an ORM (`prisma migrate deploy`, `drizzle-kit migrate`) need their own CLI, which the runtime image doesn't have, so run them from the build stage, which has the whole project and toolchain:
 
 ```sh
 docker build --target build -t my-api:build .
 docker run --rm -e DATABASE_URL="$DATABASE_URL" my-api:build npx exisjs run scripts/migrate.ts
 ```
 
-Run it as a separate step of your deployment, before the new version starts.
+Run it as a separate step of your deployment, before the new version starts, and before `exisjs db sync`.
 
 ---
 

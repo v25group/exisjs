@@ -141,19 +141,22 @@ npx exisjs g <type> [name] [options]
 
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `-n, --named` | `boolean` | `false` | Names generated files using the feature prefix (e.g. `user.route.ts`, `user.schema.ts`). |
+| `--plain` | `boolean` | `false` | Plain file names: `route.ts`, `service.ts`, `schema.ts`, `boundary.ts`, and `src/models/<Name>.ts`. |
+| `-n, --named` | `boolean` | `true` | Named files, the default since 0.11. Accepted so existing scripts keep working; it changes nothing. |
 | `--oop` | `boolean` | `false` | Generates using Class-Based (OOP) decorators instead of Functional syntax. |
+
+Files are named after the feature: `exisjs g crud users` writes `src/http/users/users.route.ts`, `users.service.ts`, `users.schema.ts` and `src/models/users.model.ts`. A nested name uses its last segment: `exisjs g route admin/teams` writes `src/http/admin/teams/teams.route.ts`. Use one style per project; `exisjs doctor` warns when a project mixes `route.ts` and named route files.
 
 ### Supported Schematics
 
 | Schematic | Alias | Description | Output Location |
 | :--- | :--- | :--- | :--- |
 | `crud` | `resource` | Generates full 4-file CRUD slice (`schema`, `service`, `route`, `model`). | `src/http/<name>/` & `src/models/` |
-| `model` | | Standalone database-agnostic TypeScript entity interface. | `src/models/<Name>.ts` |
-| `route` | `r`, `c`, `controller` | HTTP route endpoint definition. | `src/http/<name>/route.ts` |
-| `service` | `s` | Injectable service with pagination utilities. | `src/http/<name>/service.ts` |
-| `schema` | `sc` | Validation schemas with `tex` validators and pagination DTOs. | `src/http/<name>/schema.ts` |
-| `boundary` | `b` | Folder-level boundary middleware configuration. | `src/http/<name>/boundary.ts` |
+| `model` | | Standalone database-agnostic TypeScript entity interface. | `src/models/<name>.model.ts` (`--plain`: `<Name>.ts`) |
+| `route` | `r`, `c`, `controller` | HTTP route endpoint definition. | `src/http/<name>/<name>.route.ts` |
+| `service` | `s` | Injectable service with pagination utilities. | `src/http/<name>/<name>.service.ts` |
+| `schema` | `sc` | Validation schemas with `tex` validators and pagination DTOs. | `src/http/<name>/<name>.schema.ts` |
+| `boundary` | `b` | Folder-level boundary middleware configuration. | `src/http/<name>/<name>.boundary.ts` |
 | `cron` | `job` | Scheduled cron background task. | `src/cron/<name>.ts` |
 | `error` | `err` | Global error handler fallback. | `src/http/error.ts` |
 | `plugin` | `p` | Reusable ExisJS plugin module. | `src/plugins/<name>.ts` |
@@ -220,13 +223,82 @@ npx exisjs exec <scriptOrCmd> [args...] [options]
 ### Examples
 
 ```bash
-# Execute a TypeScript seed script
-npx exisjs run src/database/seed.ts
+# Execute a one-off TypeScript script
+npx exisjs run scripts/backfill.ts
 
 # Run an external database CLI with ExisJS environment loaded
 npx exisjs run prisma migrate deploy
 npx exisjs run drizzle-kit push
 ```
+
+`exisjs run` only loads `.env`. To run code against the databases the app registers, use [`exisjs db`](#exisjs-db).
+
+---
+
+## `exisjs db`
+
+Deploy steps that prepare the database once per release, instead of in every instance's `onStart` on every boot.
+
+```bash
+npx exisjs db sync   # runs src/database/sync.ts: create or update indexes
+npx exisjs db seed   # runs src/database/seed.ts: insert default data
+```
+
+Each step is a file in `src/database/` with a default-exported async function. Both must be safe to run on every deploy: create indexes that may already exist, and insert seed rows only when they are missing (an upsert, or "insert unless it exists").
+
+```typescript filename="src/database/sync.ts"
+import type { DatabaseTaskContext } from 'exisjs/database'
+import { users, sessions } from './db'
+
+export default async function sync({ log }: DatabaseTaskContext) {
+  await users.createIndex({ email: 1 }, { unique: true })
+  await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+  log.info('indexes in sync')
+}
+```
+
+```typescript filename="src/database/seed.ts"
+import type { DatabaseTaskContext } from 'exisjs/database'
+import { roles } from './db'
+
+export default async function seed(_ctx: DatabaseTaskContext) {
+  for (const name of ['admin', 'member']) {
+    await roles.updateOne({ name }, { $setOnInsert: { name } }, { upsert: true })
+  }
+}
+```
+
+### What runs
+
+The step boots the app the way `exisjs start` does, without opening a port:
+
+1. `.env` files (for `--mode`, or `NODE_ENV`), `exis.config` and `src/config/env.ts` load.
+2. `onStart` runs, so databases registered there with `registerDatabase()` exist. The step file is imported next, so a database registered when `src/database/db.ts` loads counts too.
+3. The registered databases connect.
+4. The step runs, with `{ app, log, task }`.
+5. The databases disconnect and the process exits: code `0`, or `1` with the error when a database can't connect, the file is missing or the step throws.
+
+`onReady` does **not** run, and cron jobs don't start. `onReady` is start work for each instance that serves requests (warming a cache); indexes and seed data are work for the release.
+
+The recommended split:
+
+| Work | Where |
+| :--- | :--- |
+| Register databases, add middleware | `onStart` |
+| Create or change indexes | `src/database/sync.ts`, run with `exisjs db sync` |
+| Default data (roles, an admin user, settings) | `src/database/seed.ts`, run with `exisjs db seed` |
+| Per-instance work that needs a connected database (cache warm-up) | `onReady` |
+
+If an app still creates indexes in `onReady`, they are created when each instance starts, not by `exisjs db sync`; move them to `sync.ts` so there is one place for them. `exisjs doctor` warns when `onStart` calls `createIndex`, `ensureIndexes`, `syncIndexes` or a `seed...()` function.
+
+### Options
+
+| Option | Type | Description |
+| :--- | :--- | :--- |
+| `--built` | `boolean` | Run the `exisjs build` output (`.exis/server/src/database/<step>.js`) instead of the TypeScript source. `NODE_ENV` defaults to `production`, as for `exisjs start`. |
+| `-m, --mode <mode>` | `string` | Environment mode to load (e.g. `production`, `staging`). |
+
+Without `--built`, the step runs from the source through `tsx`, with the app's path aliases. When the project has no source but has `.exis/server` (a production image), it runs the build. On a host without `@exisjs/cli` (`npm ci --omit=dev`), the `exisjs` command of the runtime package runs `exisjs db sync` and `exisjs db seed` from the build, like `exisjs start`. See [Deployment](/docs/deployment#database-steps-in-the-release-phase) for each platform.
 
 ---
 
@@ -259,6 +331,7 @@ npx exisjs doctor
 - **Runtime Environment**: Validates Node.js version compatibility (Node.js 24+).
 - **Project Structure**: Verifies `package.json`, `tsconfig.json`, and application entry points.
 - **Route Integrity**: Audits `src/http/` directory for naming conventions and orphan files.
+- **Database work at start**: Warns when `onStart` in `src/http/server.ts` appears to create indexes or seed data (`createIndex`, `ensureIndexes`, `syncIndexes`, `seed...()`). That work runs in every instance on every boot, before the databases connect; move it to `src/database/sync.ts` / `seed.ts` and run [`exisjs db sync && exisjs db seed`](#exisjs-db) once per deploy. It is a text search, so it can miss calls made through a helper.
 
 ---
 

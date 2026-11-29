@@ -34,6 +34,14 @@ export {
 } from './lib/resolve-aliases'
 export { getFormattedTime } from './utils/time'
 export { startBuiltServer, type StartOptions } from './lib/start-command'
+export {
+  DB_TASK_PATH,
+  DB_TASKS,
+  dbTaskEnv,
+  findDbTaskFiles,
+  runBuiltDbTask,
+  type DbTaskFiles,
+} from './lib/db-command'
 
 /** The production server entry (`exisjs/start`) */
 export const START_SERVER_PATH = path.join(__dirname, 'lib', 'start-server.js')
