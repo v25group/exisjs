@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { canonicalPath, canonicalizeCwd } from './canonical-path.js'
 import { DatabaseManager } from '../database/lifecycle.js'
 import type { DatabaseTaskContext, DatabaseTaskName } from '../database/task.js'
 
@@ -22,14 +23,17 @@ const dim = (s: string) => `\x1b[2m${s}\x1b[0m`
 
 async function run(): Promise<void> {
   const task = process.env.EXIS_DB_TASK as DatabaseTaskName
-  const taskFile = process.env.EXIS_DB_TASK_FILE
-  const entryFile = process.env.EXIS_ENTRY_FILE
-  if (!task || !taskFile || !entryFile) {
+  const rawTaskFile = process.env.EXIS_DB_TASK_FILE
+  const rawEntryFile = process.env.EXIS_ENTRY_FILE
+  if (!task || !rawTaskFile || !rawEntryFile) {
     throw new Error(
       'EXIS_DB_TASK, EXIS_DB_TASK_FILE and EXIS_ENTRY_FILE must be set'
     )
   }
-  const cwd = process.cwd()
+  // Every app file below is imported under its real spelling
+  const cwd = canonicalizeCwd()
+  const taskFile = canonicalPath(rawTaskFile)
+  const entryFile = canonicalPath(rawEntryFile)
   const rel = path.relative(cwd, taskFile).replace(/\\/g, '/')
 
   const { loadEnv } = await import('../config/env.js')

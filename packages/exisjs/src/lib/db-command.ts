@@ -6,9 +6,10 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import type { DatabaseTaskName } from '../database/task'
+import { canonicalPath } from './canonical-path'
 
 /** The process script that boots the app and runs one step */
-export const DB_TASK_PATH = path.join(__dirname, 'db-task.js')
+export const DB_TASK_PATH = canonicalPath(path.join(__dirname, 'db-task.js'))
 
 export const DB_TASKS: readonly DatabaseTaskName[] = ['sync', 'seed']
 
@@ -32,6 +33,7 @@ export function findDbTaskFiles(
   task: DatabaseTaskName,
   built: boolean
 ): DbTaskFiles | { error: string } {
+  cwd = canonicalPath(cwd)
   const base = built ? path.join(cwd, '.exis', 'server') : cwd
   const extensions = built ? BUILT_EXTENSIONS : SOURCE_EXTENSIONS
   const find = (stem: string) =>

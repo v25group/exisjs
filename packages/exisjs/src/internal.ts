@@ -6,6 +6,8 @@
  */
 import path from 'node:path'
 
+import { canonicalPath } from './lib/canonical-path'
+export { canonicalPath, canonicalizeCwd } from './lib/canonical-path'
 export { loadConfig } from './config/config'
 export { loadEnv, parseEnv } from './config/env'
 export { App, setActiveAppInstance } from './server/app'
@@ -44,7 +46,9 @@ export {
 } from './lib/db-command'
 
 /** The production server entry (`exisjs/start`) */
-export const START_SERVER_PATH = path.join(__dirname, 'lib', 'start-server.js')
+export const START_SERVER_PATH = canonicalPath(
+  path.join(__dirname, 'lib', 'start-server.js')
+)
 
 /** The `node:test` reporter used by `exisjs test` */
 export const TEST_REPORTER_PATH = path.join(

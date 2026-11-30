@@ -14,7 +14,11 @@ import {
 import { findDatabaseWorkInOnStart } from '../src/commands/doctor'
 
 const cliPath = path.resolve(__dirname, '../dist/index.js')
-const dist = path.resolve(__dirname, '../../exisjs/dist').replace(/\\/g, '/')
+// The real spelling: the tests may run from a `z:\` shell, and the app must
+// not import the runtime under another spelling than the CLI loads it
+const dist = fs.realpathSync
+  .native(path.resolve(__dirname, '../../exisjs/dist'))
+  .replace(/\\/g, '/')
 const MODULES = path.resolve(__dirname, '../../../node_modules')
 
 interface Result {
@@ -125,6 +129,46 @@ describe('exisjs db sync / seed', () => {
       'disconnect',
     ])
   })
+
+  // VS Code terminals on Windows often start with a lowercase drive letter.
+  // Node keys its module cache on the path spelling, so one file loaded as
+  // `c:/app/x.ts` and as `C:/app/x.ts` would be two modules
+  const winIt = process.platform === 'win32' ? it : it.skip
+  winIt(
+    'loads app files under one spelling from a lowercase-drive cwd',
+    async () => {
+      const real = fs.realpathSync.native(root)
+      const lower = real[0].toLowerCase() + real.slice(1)
+      expect(lower).not.toBe(real)
+      write('src/state.ts', 'export const state = { started: false }\n')
+      // The server reaches state.ts by its real path, the step relatively
+      write(
+        'src/http/server.ts',
+        `import { defineApp } from '${dist}/server/define.js'
+import { state } from '${real.replace(/\\/g, '/')}/src/state.ts'
+
+export default defineApp({
+  async onStart() {
+    state.started = true
+  },
+})
+`
+      )
+      write(
+        'src/database/sync.ts',
+        `import fs from 'node:fs'
+import { state } from '../state'
+
+export default async function sync() {
+  fs.appendFileSync(process.env.DB_LOG!, 'shared:' + state.started + '\\n')
+}
+`
+      )
+      const result = await runNode([cliPath, 'db', 'sync'], lower)
+      expect(result.code).toBe(0)
+      expect(logLines()).toEqual(['shared:true'])
+    }
+  )
 
   it('runs src/database/seed.ts for `db seed`', async () => {
     const result = await db(['seed'])

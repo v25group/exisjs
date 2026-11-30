@@ -4,8 +4,9 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { canonicalPath, canonicalizeCwd } from './canonical-path'
 
-const START_SERVER_PATH = path.join(__dirname, 'start-server.js')
+const START_SERVER_PATH = canonicalPath(path.join(__dirname, 'start-server.js'))
 
 export interface StartOptions {
   entry?: string
@@ -27,7 +28,9 @@ export async function startBuiltServer(
   // Loads the server; tests pass a stub instead of starting one
   load: (specifier: string) => Promise<unknown> = importModule
 ): Promise<void> {
-  const cwd = process.cwd()
+  // Files load under their real spelling (`z:pp` and `Z:pp` are two
+  // module instances to Node)
+  const cwd = canonicalizeCwd()
 
   if (options.port) process.env.PORT = options.port
   if (options.host) process.env.HOST = options.host

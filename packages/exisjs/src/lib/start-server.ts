@@ -1,5 +1,6 @@
 import v8 from 'node:v8'
 import { pathToFileURL } from 'node:url'
+import { canonicalPath, canonicalizeCwd } from './canonical-path.js'
 import { runInCluster } from '../server/cluster.js'
 import { DatabaseManager } from '../database/lifecycle.js'
 
@@ -15,9 +16,9 @@ async function start() {
     }
   }, 10000).unref() // don't block the event loop
 
-  const entryFile = process.env.EXIS_ENTRY_FILE
+  const rawEntryFile = process.env.EXIS_ENTRY_FILE
 
-  if (!entryFile) {
+  if (!rawEntryFile) {
     console.error('EXIS_ENTRY_FILE environment variable is missing.')
     process.exit(1)
   }
@@ -29,10 +30,12 @@ async function start() {
     /* ignore */
   }
 
+  const entryFile = canonicalPath(rawEntryFile)
+
   try {
     const fs = await import('node:fs')
     const path = await import('node:path')
-    const cwd = process.cwd()
+    const cwd = canonicalizeCwd()
 
     const dynamicImport = new Function('specifier', 'return import(specifier)')
 

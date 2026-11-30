@@ -5,6 +5,11 @@ import { banner, c } from './utils'
 import { devCommand } from './commands/dev'
 import { buildCommand } from './commands/build'
 import { startCommand } from './commands/start'
+import { canonicalizeCwd } from 'exisjs/internal'
+
+// dev, start, run and db import app files by path: one spelling of the
+// working directory (`z:pp` vs `Z:pp`) keeps them one module instance
+canonicalizeCwd()
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pkg = require('../package.json')
