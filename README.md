@@ -148,26 +148,6 @@ my-api/
 
 ---
 
-## Packages in This Monorepo
-
-| Package | Purpose |
-| :--- | :--- |
-| [`exisjs`](./packages/exisjs) | Core framework, HTTP pipeline, router, DI container, and Swagger documentation |
-| [`@exisjs/fetch`](./packages/fetch) | Lightweight type-safe HTTP client for frontend and microservice consumption |
-| [`@exisjs/redis`](./packages/redis) | Redis stores so rate limits, idempotency keys, cron locks and `@Cacheable` results are shared across instances |
-| [`create-exisjs`](./packages/create) | CLI generator for scaffolding starter projects |
-| [`@exisjs/mongo`](./packages/mongo) | MongoDB stores for rate limits, idempotency keys, cron locks and the cache, shared across instances |
-
----
-
-## Example Applications
-
-- [**01-my-app**](./examples/01-my-app): Minimal starter project demonstrating file-system routing and configuration.
-- [**02-bookstore**](./examples/02-bookstore): REST API demonstrating nested routes, error boundaries, and dependency injection.
-- [**03-all-features**](./examples/03-all-features): Comprehensive application demonstrating functional and class-based patterns, validation, and middleware.
-
----
-
 ## Documentation
 
 Full guides, API references, and architecture explanations are available in the [documentation directory](./docs) and online at [exisjs.com](https://exisjs.com).
