@@ -114,28 +114,6 @@ function accepts(container: Container, modifier: Modifier, input: Input) {
   }
 }
 
-/**
- * Cases that disagree with the docs and need a decision, not a small fix.
- *
- * An optional (not nullable) object field accepts `null` and drops the key,
- * in both the generated and the interpreted validator: `null` counts as left
- * out. The docs say optional allows `undefined` only, and an optional array
- * item rejects `null`. Rejecting `null` would break clients that send it for
- * "not set"; documenting it would keep the difference with array items.
- */
-function knownIssue(
-  container: Container,
-  modifier: Modifier,
-  input: Input
-): string | undefined {
-  if (container === 'array item' || input !== 'null') return undefined
-  const optionalOnly =
-    modifier === 'optional' || (container === 'partial' && modifier === 'none')
-  return optionalOnly
-    ? 'optional object fields accept null and drop it; docs say optional allows undefined only'
-    : undefined
-}
-
 describe('validator matrix: container x modifier x input', () => {
   for (const container of CONTAINERS) {
     for (const kind of KINDS) {
@@ -144,8 +122,7 @@ describe('validator matrix: container x modifier x input', () => {
           for (const input of INPUTS) {
             const ok = accepts(container, modifier, input)
             const name = `${container}, ${kind} ${modifier === 'none' ? 'required' : modifier} (${form}), ${input} -> ${ok ? 'accepted' : 'rejected'}`
-            const todo = knownIssue(container, modifier, input)
-            it(name, todo ? { todo } : {}, () => {
+            it(name, () => {
               const { schema, data } = build(
                 container,
                 kind,

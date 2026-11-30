@@ -645,11 +645,13 @@ export function compileObject(
         if (field.pre && value !== undefined && value !== null) {
           value = field.pre(value)
         }
-        if (value === undefined || value === null) {
-          if (value === null && field.nullable) {
-            out[key] = null
-            continue
-          }
+        if (value === null && field.nullable) {
+          out[key] = null
+          continue
+        }
+        // `null` is not "left out" for an optional field: it reaches the
+        // check and fails like an optional array item (S9)
+        if (value === undefined || (value === null && !field.optional)) {
           if (!field.optional) throw new RuleError('missing', '')
           continue
         }
