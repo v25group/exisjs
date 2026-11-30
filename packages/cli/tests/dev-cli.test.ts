@@ -12,6 +12,7 @@ import {
   isClosedChannelError,
   modifiedSince,
   processName,
+  programNameFromPs,
   describePortOwner,
   shouldReloadOnFile,
   waitForPortFree,
@@ -172,6 +173,21 @@ describe('exisjs dev: restarts and the port', () => {
     server.close()
     // netstat or lsof may be missing on a CI image; when found, it's us
     if (owner !== null) expect(owner).toBe(process.pid)
+  })
+
+  // Linux `ps -o comm=` gives the thread name ("MainThread") for Node
+  it('takes the program name from ps output', () => {
+    expect(programNameFromPs('/usr/local/bin/node /home/x/app.js\n')).toBe(
+      'node'
+    )
+    expect(programNameFromPs('node --test a.ts')).toBe('node')
+    expect(programNameFromPs('  /usr/sbin/mongod --config /etc/m.conf')).toBe(
+      'mongod'
+    )
+    expect(programNameFromPs('"/opt/My App/bin/node" x.js')).toBe('node')
+    expect(programNameFromPs('', 'MainThread\n')).toBe('MainThread')
+    expect(programNameFromPs('  \n', '/usr/bin/python3')).toBe('python3')
+    expect(programNameFromPs('', '')).toBe(null)
   })
 
   // B65: "PID 18436, another program" didn't say which program

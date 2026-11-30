@@ -292,14 +292,34 @@ export function processName(pid: number): string | null {
       const m = /^"([^"]+)"/.exec(String(out).trim())
       return m ? m[1] : null
     }
-    const out = spawnSync('ps', ['-p', String(pid), '-o', 'comm='], {
-      encoding: 'utf8',
-    }).stdout
-    const name = String(out).trim()
-    return name ? path.basename(name) : null
+    // `comm=` is the thread name on Linux ("MainThread" for Node), so ask for
+    // the command line first and fall back to `comm=` only when it is empty
+    const ps = (column: string) =>
+      String(
+        spawnSync('ps', ['-p', String(pid), '-o', column], {
+          encoding: 'utf8',
+        }).stdout
+      )
+    return programNameFromPs(ps('args='), ps('comm='))
   } catch {
     return null
   }
+}
+
+/**
+ * The program name from `ps -o args=` output (`/usr/bin/node /app/x.js` ->
+ * `node`), or from `ps -o comm=` output when the command line is empty.
+ * A quoted first token may contain spaces; an unquoted one ends at the first
+ * space (a path with spaces can't be told from its arguments).
+ */
+export function programNameFromPs(args: string, comm = ''): string | null {
+  const line = args.trim().split(/\r?\n/)[0]?.trim() ?? ''
+  const quoted = /^(["'])(.*?)\1/.exec(line)
+  const program = quoted ? quoted[2] : (line.split(/\s+/)[0] ?? '')
+  const base = path.posix.basename(program.replace(/\\/g, '/'))
+  if (base) return base
+  const fallback = path.posix.basename(comm.trim().split(/\r?\n/)[0] ?? '')
+  return fallback || null
 }
 
 /** Says who holds the port, so our own processes and another program can be told apart. */
