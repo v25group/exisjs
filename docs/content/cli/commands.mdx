@@ -33,6 +33,19 @@ npx exisjs dev [options]
 - **A taken port**: if another program holds the port when `exisjs dev` starts, it says so once, naming the program (`Port 4000 is in use (PID 18436 node.exe, another program), so this session uses port 4001`), and uses the next free port for the whole session. A reload never moves the app to another port. With `--strict-port` it stops instead.
 - **Ready means ready**: the `ready in N ms` banner and the Local and Network addresses print once the port is bound, after routes load, `onStart` and `onReady` run and the databases connect. A server that fails before that never says ready.
 - **One server per port**: `.exis/dev-<port>.pid` stops a second `exisjs dev` on the same port. A second instance on another port (`--port 4010`, for example against a test database) is allowed. A lock left by a crashed process is ignored once its port is free; `--force` skips the check.
+- **A reload is a new process**: module state is lost on every reload, so an app's own startup lines would print again. `isDevReload()` is `true` on a reload, `false` on the first start of the session, under `exisjs start` and in production. `onListen` runs on every reload, banner or not.
+- **No readiness drain**: a reload never waits for `healthcheck.drainMs`, as no load balancer is in front of the dev server.
+
+```typescript filename="src/http/server.ts"
+import { exis, isDevReload } from 'exisjs'
+
+export default exis({
+  onListen(app) {
+    // Log once per dev session, not on every file change
+    if (!isDevReload()) app.log.info('[Cron] daily reminder scheduled')
+  },
+})
+```
 
 ---
 

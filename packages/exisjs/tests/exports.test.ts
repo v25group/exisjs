@@ -8,6 +8,7 @@ import {
   defineConfig,
   parseEnv,
   loadEnv,
+  isDevReload,
   CircuitBreaker,
 } from '../src/index'
 
@@ -47,6 +48,7 @@ test('Exports: root "exisjs" provides core runtime and config primitives', () =>
   assert.equal(typeof defineConfig, 'function')
   assert.equal(typeof parseEnv, 'function')
   assert.equal(typeof loadEnv, 'function')
+  assert.equal(typeof isDevReload, 'function')
   assert.equal(typeof CircuitBreaker, 'function')
 })
 

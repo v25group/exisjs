@@ -4,6 +4,7 @@ import './config/env'
 export { defineApp as exis } from './server/define'
 export { type App, getActiveApp } from './server/app'
 export { defineConfig } from './config/config'
+export { isDevReload } from './server/dev-reload'
 export { parseEnv, loadEnv } from './config/env'
 
 // ─── Response Utilities ───────────────────────────────────────────────────────
