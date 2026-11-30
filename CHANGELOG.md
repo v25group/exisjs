@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Type | Key Highlights | Detailed Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **`v0.11.0`** | Unreleased | Minor: Security, Errors, Shared Stores & DX | `TRUST_PROXY=true` no longer overrides the config and trusts every hop; `trustProxy: { hops, from }`; a route can't list a middleware its boundary exports (it ran for sibling folders); a JSON body keeps `""`; `onReady(app)` after databases connect; errors point at the app's own code, name database failures and print the cause; `exisjs dev` keeps one port, prints "ready" once the port is bound, and reloads quietly; `~` ranges between `exisjs` and `@exisjs/cli`; new `@exisjs/redis` and `@exisjs/mongo` with shared rate-limit, idempotency, cron-lock and cache stores; atomic `claim()` for idempotency and a `CacheStore`; `exisjs db sync` and `db seed`; named files from `exisjs generate`; cron day fields match like crontab and accept 7 (#104); one cron run per tick across instances; more `/metrics`; `@exisjs/fetch` at 0.11.0 | [**Read v0.11.0 Notes →**](./changelog/v0.11/v0.11.0.md) |
+| **`v0.11.0`** | 2026-11-30 | Minor: Security, Errors, Shared Stores & DX | `TRUST_PROXY=true` no longer overrides the config and trusts every hop; `trustProxy: { hops, from }`; a route can't list a middleware its boundary exports (it ran for sibling folders); a JSON body keeps `""`; `onReady(app)` after databases connect; errors point at the app's own code, name database failures and print the cause; `exisjs dev` keeps one port, prints "ready" once the port is bound, and reloads quietly; `~` ranges between `exisjs` and `@exisjs/cli`; new `@exisjs/redis` and `@exisjs/mongo` with shared rate-limit, idempotency, cron-lock and cache stores; atomic `claim()` for idempotency and a `CacheStore`; `exisjs db sync` and `db seed`; named files from `exisjs generate`; cron day fields match like crontab and accept 7 (#104); one cron run per tick across instances; more `/metrics`; `@exisjs/fetch` at 0.11.0 | [**Read v0.11.0 Notes →**](./changelog/v0.11/v0.11.0.md) |
 | **`v0.10.3`** | 2026-11-13 | Patch: Bug Fixes & Security | `requestTimeout` (60 s) cuts off slow request bodies on Node.js, uWS and Bun; `inject()` returns `set-cookie` as an array; cron jobs more than 24.8 days away no longer run in a loop; monthly, yearly and weekly jobs no longer skip a period; failed jobs log their error; `exisjs dev` no longer restarts right after starting on Windows, reloads source folders named `reports` or `uploads`, waits for the port on restart, and writes errors to `dev-status.json` | [**Read v0.10.3 Notes →**](./changelog/v0.10/v0.10.3.md) |
 | **`v0.10.2`** | 2026-11-03 | Patch: Security & Bug Fixes | **Security audit:** CORS off until set, Bun crash and address fixes, `serveStatic` hides dotfiles, `ipFilter` applies IPv6 rules, errors stop showing internals, exact `Content-Type` matching, uWS crash and body limit fixes; Route and boundary files must be named exactly; two route files in a folder, two boundaries in a folder, or the same method and path twice stop the start and name the files; `exisjs routes` reports conflicts instead of hiding them; every error class takes a domain code; `tex.objectId()`; `api.browser()`, `auditRoutes()` and `exisjs routes --audit` | [**Read v0.10.2 Notes →**](./changelog/v0.10/v0.10.2.md) |
 | **`v0.10.1`** | 2026-10-23 | Patch: Bug Fixes & Security | Compressed responses no longer sent as `204` with no body; `hpp()` keeps JSON arrays; one copy of each module in tests; `exisjs test` fails a file that doesn't exit; access checked before validation; `trustProxy: 'cloudflare'`; CSRF behind proxies; one rule for databases that can't connect (`required`); exact `ExisUser` types; `start` runs `node .exis/server/main.js` | [**Read v0.10.1 Notes →**](./changelog/v0.10/v0.10.1.md) |
@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## Unreleased: [0.11.0]
+## Current Release: [0.11.0] - 2026-11-30
 
 > **Upgrade if you set `TRUST_PROXY` or `EXIS_TRUST_PROXY`, if a `boundary.ts` exports a middleware that one route file imports, or if a cron job uses both a day of the month and a day of the week.** `TRUST_PROXY=true` overrode `trustProxy` in the config and let any client choose its own `req.ip`; an exported boundary middleware ran for sibling folders too. Both now stop the start with the fix. A cron such as `0 0 1 * MON` ran only when the 1st was a Monday, and `0 9 * * 1-7` threw (#104, reported by https://ucsbplse.github.io/ in #104). Running more than one instance? `@exisjs/redis` and `@exisjs/mongo` share rate limits, idempotency, cron locks and the cache. Details in [**`changelog/v0.11/v0.11.0.md`**](./changelog/v0.11/v0.11.0.md).
 
@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Packaging: upgrading `exisjs` and the CLI one at a time warned `ERESOLVE`; `@exisjs/fetch` was left at 0.9.2.
 - Known open item: an optional, non-nullable object field still accepts `null` and drops the key; under review.
 
-## Current Release: [0.10.3] - 2026-11-13
+## Previous Release: [0.10.3] - 2026-11-13
 
 > **Upgrade if you have a monthly, quarterly, yearly or weekly cron job, or an interval longer than 24 days.** Such a job could run many times a second, or skip a period. A client sending a body a few bytes at a time could also hold a connection for 5 minutes (Node.js) or indefinitely (uWS, Bun); `requestTimeout` now cuts it off after 60 seconds. Details in [**`changelog/v0.10/v0.10.3.md`**](./changelog/v0.10/v0.10.3.md).
 
@@ -95,7 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Logging: pretty logs hid the error on lines that weren't requests.
 - `exisjs dev`: restarted right after starting on Windows (polling, now opt-in); never reloaded source folders named `reports`, `uploads`, `logs`, `data`, `public` and others; a restart could fail with "port already in use"; `dev-status.json` now records crashes, type errors and restarts.
 
-## Previous Release: [0.10.2] - 2026-11-03
+## [0.10.2] - 2026-11-03
 
 > **Upgrade if you use `serveStatic`, `ipFilter`, `server: 'uws'` or run on Bun:** an audit found `serveStatic` served dotfiles such as `.env`, `ipFilter` ignored IPv6 CIDR rules, and on uWebSockets.js and Bun one request could crash the server. Check the behaviour changes first: a route with a body schema now answers `415` for `text/plain`, so a client must send `content-type: application/json`.
 >
