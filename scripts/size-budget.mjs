@@ -36,12 +36,15 @@ const npm = (args, cwd) =>
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'exis-size-'))
 try {
-  const pack = (dir) =>
-    path.join(
-      work,
-      JSON.parse(npm(['pack', '--json', '--pack-destination', work], dir))[0]
-        .filename
-    )
+  const pack = (dir) => {
+    const out = npm(['pack', '--json', '--pack-destination', work], dir)
+    // npm prints a list (`[{...}]`) or, in newer versions, an object keyed
+    // by package name (`{"exisjs": {...}}`)
+    const parsed = JSON.parse(out.slice(out.search(/^[[{]/m)))
+    const entry = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0]
+    // A scoped name packs to scope-name-version.tgz
+    return path.join(work, entry.filename.replace(/^@/, '').replace('/', '-'))
+  }
   const runtime = pack(path.join(ROOT, 'packages', 'exisjs'))
   const cli = pack(path.join(ROOT, 'packages', 'cli'))
 
