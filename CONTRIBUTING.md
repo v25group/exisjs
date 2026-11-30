@@ -194,7 +194,8 @@ How:
 2. Write the release notes in `changelog/vX.Y/vX.Y.Z.md`, and add the release to `CHANGELOG.md` and to the table in `changelog/README.md`. Breaking changes go first, with an upgrade guide.
 3. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run verify:examples`.
 4. For minor and major releases, regenerate the published benchmarks on a quiet machine: `npm run bench -- --write`.
-5. Commit, push to `main`, wait for CI, then tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. Release rehearsal: run `npm run rehearse`. It packs the six packages and runs the examples and a fresh `create-exisjs` project from the tarballs: installs, the upgrade from the previous npm version, the built server (`.env` handling, health endpoints, another working directory) and the dev server (reload output). CI runs it too, on Linux and Windows, and the publish workflow runs it before publishing. Every check must pass; a check that is `SKIPPED-LOCAL` (npm refuses remote tarballs on your machine) is only acceptable locally.
+6. Commit, push to `main`, wait for CI, then tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 Pushing the tag runs the publish workflow, which builds, tests and publishes the packages to npm with provenance and creates the GitHub release from `changelog/**/vX.Y.Z.md`. The tag name must match the release notes filename. A published version cannot be republished; fix forward with a new patch release.
 

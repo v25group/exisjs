@@ -27,6 +27,7 @@
     "test": "cross-env NODE_ENV=test tsx --test \"packages/*/tests/**/*.test.ts\"",
     "test:watch": "cross-env NODE_ENV=test tsx --test --watch \"packages/*/tests/**/*.test.ts\"",
     "verify:examples": "node scripts/verify-examples.mjs",
+    "rehearse": "node scripts/release-rehearsal.mjs",
     "lint": "eslint .",
     "typecheck": "npm run build --workspace=packages/exisjs && tsc -p packages/exisjs/tsconfig.test.json && tsc -p packages/exisjs/tests/types/loose-user && tsc -p packages/exisjs/tests/types/strict-user && tsc -p packages/cli/tsconfig.test.json && tsc -p packages/create/tsconfig.test.json && tsc -p packages/fetch/tsconfig.json --noEmit && tsc -p packages/mongo/tsconfig.test.json && tsc -p packages/redis/tsconfig.test.json && tsc -p bench/tsconfig.json",
     "prepare": "husky",

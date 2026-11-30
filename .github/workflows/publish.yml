@@ -34,6 +34,11 @@ jobs:
       - name: Run Tests
         run: npm run test
 
+      # Installs the packed tarballs, upgrades from the previous npm version
+      # and runs the built and dev servers. Nothing is published if it fails
+      - name: Release rehearsal
+        run: npm run rehearse
+
       # The six packages are released as one version group: a package left
       # on an old version would be silently skipped below
       - name: Check package versions match the tag

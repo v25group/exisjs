@@ -141,3 +141,29 @@ jobs:
       # then does the same for freshly scaffolded projects
       - name: Verify examples and create-exisjs output
         run: npm run verify:examples
+
+  # Runs the packed tarballs the way users run them: installs, upgrade from
+  # the previous npm version, built server and dev server (CONTRIBUTING.md)
+  rehearsal:
+    name: Release rehearsal (${{ matrix.os }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js 24.x
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.x
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Release rehearsal
+        run: npm run rehearse
