@@ -28,7 +28,7 @@ if (runtimePkg) {
     '\n  This project has exisjs but not @exisjs/cli, so the exisjs command ' +
       'installed globally would run a second copy of the framework.\n' +
       '  Install the CLI in the project:\n\n' +
-      `    npm install -D @exisjs/cli@${version}\n`
+      `    npm install exisjs@${version} @exisjs/cli@${version} --save-exact\n`
   )
   process.exit(1)
 }
@@ -51,8 +51,9 @@ if (usedRuntime) {
   if (runtime !== cli && !process.env.EXIS_SKIP_VERSION_CHECK) {
     console.error(
       `\n  exisjs ${runtime} and @exisjs/cli ${cli} must be the same version.\n` +
-        '  Install the matching CLI:\n\n' +
-        `    npm install -D @exisjs/cli@${runtime}\n`
+        '  Install the matching versions of both in one command:\n\n' +
+        `    npm install exisjs@${runtime} @exisjs/cli@${runtime} --save-exact\n\n` +
+        '  Two separate commands fail with ERESOLVE, because each package pins the other.\n'
     )
     process.exit(1)
   }

@@ -63,7 +63,9 @@ describe('exisjs binary', () => {
     )
     const res = run(cwd, 'dev')
     expect(res.status).toBe(1)
-    expect(res.stderr).toContain('npm install -D @exisjs/cli@0.10.0-alpha.1')
+    expect(res.stderr).toContain(
+      'npm install exisjs@0.10.0-alpha.1 @exisjs/cli@0.10.0-alpha.1 --save-exact'
+    )
   })
 
   it('stops when exisjs and @exisjs/cli are different versions (W2)', () => {
@@ -84,7 +86,9 @@ describe('exisjs binary', () => {
     const res = run(cwd, '--version')
     expect(res.status).toBe(1)
     expect(res.stderr).toContain('exisjs 0.9.2 and @exisjs/cli')
-    expect(res.stderr).toContain('npm install -D @exisjs/cli@0.9.2')
+    expect(res.stderr).toContain(
+      'npm install exisjs@0.9.2 @exisjs/cli@0.9.2 --save-exact'
+    )
   })
 
   it('suggests migrate when package.json lists exisjs but not @exisjs/cli', () => {
