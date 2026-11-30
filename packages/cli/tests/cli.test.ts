@@ -51,6 +51,9 @@ describe('CLI Commands', () => {
 
   afterAll(() => {
     process.cwd = originalCwd
+    // The CLI moves the process to the real spelling of its (mocked) cwd, the
+    // temp folder; Windows can't delete the folder a process is in
+    process.chdir(path.resolve(__dirname, '..'))
     mockLog.mockRestore()
     mockError.mockRestore()
     mockExit.mockRestore()
