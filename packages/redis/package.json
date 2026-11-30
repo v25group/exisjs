@@ -1,0 +1,65 @@
+{
+  "name": "@exisjs/redis",
+  "version": "0.11.0",
+  "description": "Redis stores for ExisJS: shared rate limits, idempotency keys, cron locks and @Cacheable results across instances",
+  "keywords": [
+    "exisjs",
+    "exis",
+    "redis",
+    "ioredis",
+    "rate-limit",
+    "idempotency",
+    "cron",
+    "cache",
+    "distributed-lock"
+  ],
+  "homepage": "https://github.com/v25group/exisjs/tree/main/packages/redis#readme",
+  "bugs": {
+    "url": "https://github.com/v25group/exisjs/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v25group/exisjs.git",
+    "directory": "packages/redis"
+  },
+  "license": "MIT",
+  "author": "V25 Group <support@v25group.com>",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "commonjs",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "prebuild": "node -e \"require('fs').rmSync('dist', {recursive:true, force:true}); require('fs').rmSync('tsconfig.tsbuildinfo', {force:true})\"",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "exisjs": "~0.11.0",
+    "ioredis": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "ioredis": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "ioredis": "^5.6.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

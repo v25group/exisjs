@@ -9,6 +9,7 @@ Before modifying any code, you MUST understand this architecture.
 - `packages/exisjs`: The core TypeScript framework, HTTP pipeline, file-system router, developer-facing APIs, and built-in OpenTelemetry integration (`exisjs/telemetry`).
 - `packages/create`: The CLI scaffolding tool for generating new ExisJS projects (`create-exis`).
 - `packages/fetch`: A dedicated lightweight HTTP client (wraps Undici/fetch).
+- `packages/redis`: `@exisjs/redis`, Redis implementations of the shared store contracts (rate limit, idempotency, cron lock, cache).
 
 ## 2. No Native Add-ons
 

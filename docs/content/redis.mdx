@@ -1,0 +1,219 @@
+---
+title: 'Shared Stores with Redis'
+description: 'Share rate limits, idempotency keys, cron locks and @Cacheable results between instances of an ExisJS app with @exisjs/redis.'
+nextUrl: '/docs/exisjs-mcp'
+nextTitle: 'AI Integration (MCP)'
+---
+
+# Shared Stores with Redis
+
+By default ExisJS keeps rate-limit counters, idempotency keys, `@Cacheable` results and cron runs in each process. That is right for one instance. With two or more (a load balancer, Kubernetes replicas, `cluster`, serverless), every instance keeps its own copy:
+
+| Feature              | With in-memory stores on N instances                                |
+| :------------------- | :------------------------------------------------------------------ |
+| `rateLimit({ max })` | Each instance allows `max`, so clients get N times the limit        |
+| `idempotent()`       | A repeat that lands on another instance runs the handler again      |
+| Cron jobs            | Every instance runs every job                                       |
+| `@Cacheable`         | Each instance caches on its own; `@CacheEvict` clears only one copy |
+
+`@exisjs/redis` implements all four store contracts on Redis, so every instance shares one state. In production, ExisJS logs one warning at start naming the in-memory stores still in use.
+
+---
+
+## Install
+
+```bash
+npm install @exisjs/redis ioredis
+```
+
+`ioredis` is an optional peer dependency: the stores accept any client with the few commands they use (see [node-redis](#node-redis) below).
+
+Create one client for the app and the stores on it:
+
+```typescript filename="src/lib/redis.ts"
+import Redis from 'ioredis'
+import { redisStores } from '@exisjs/redis'
+
+export const redis = new Redis(process.env.REDIS_URL!)
+
+// rateLimit, idempotency, cronLock and cache, all under the key prefix `exis:`
+export const stores = redisStores(redis)
+```
+
+Each store is also a class you can create on its own: `RedisRateLimitStore`, `RedisIdempotencyStore`, `RedisCronLock` and `RedisCacheStore`, each taking `(client, options?)`.
+
+---
+
+## Rate limits
+
+Pass the store to `rateLimit()`. Every instance then counts into the same window:
+
+```typescript filename="src/http/auth/boundary.ts"
+import { defineBoundary } from 'exisjs/router'
+import { rateLimit } from 'exisjs/middleware'
+import { stores } from '../../lib/redis'
+
+export const config = defineBoundary({
+  middleware: [
+    rateLimit({ max: 10, windowMs: 15 * 60_000, store: stores.rateLimit }),
+  ],
+})
+```
+
+The store also works with [`consume()` and `assertNotLimited()`](/docs/security#login-lockout-keyed-on-the-email-consume-assertnotlimited) for a lockout per account, and implements `get()` and `reset()`.
+
+Windows are fixed: the first hit starts a window of `windowMs`, and each hit is one atomic Lua script (`INCR`, then `PEXPIRE` on a new key), so concurrent hits from many instances are each counted once. If Redis is unreachable, `rateLimit()` lets requests through and logs a warning.
+
+---
+
+## Idempotency keys
+
+Pass the store to `idempotent()` or `@Idempotent()`:
+
+```typescript filename="src/http/checkout/route.ts"
+import { controller, route } from 'exisjs/router'
+import { idempotent } from 'exisjs/middleware'
+import { stores } from '../../lib/redis'
+
+export default controller({
+  charge: route.post('/', {
+    middleware: [idempotent({ store: stores.idempotency })],
+    async handle({ body, res }) {
+      res.status(201).json(await paymentService.createCharge(body))
+    },
+  }),
+})
+```
+
+```typescript
+@Post('/')
+@Idempotent({ store: stores.idempotency })
+async charge(@Body() body: ChargeDto) { ... }
+```
+
+`claim()` is `SET key token NX PX ttl`: of two copies of one request sent to two instances at once, one runs and the other gets `409 IDEMPOTENCY_IN_PROGRESS`. When the first finishes, both instances replay its response. Responses are saved as JSON; a `Buffer` body is kept as base64 and comes back as a `Buffer`.
+
+### Payments need more than an idempotency key
+
+An idempotency key protects against a retried _request_. Keys expire (24 hours by default), Redis can lose recent writes on a failover, and a client can retry with a new key. For money, also make the operation itself unique in your database: a unique constraint on an order or payment reference, or the payment provider's own idempotency key. The domain key is the strongest protection; the Redis store is a fast first line in front of it.
+
+---
+
+## Cron jobs
+
+Set the lock in `onStart`, so only one instance runs each scheduled tick:
+
+```typescript filename="src/http/server.ts"
+import { exis } from 'exisjs'
+import { stores } from '../lib/redis'
+
+export default exis({
+  onStart(app) {
+    app.cron.lock = stores.cronLock
+  },
+})
+```
+
+`acquire` is `SET NX PX` with a random token, and `release` deletes the key with a compare-and-delete script, so an instance whose lock expired mid-run never frees a lock another instance holds. The lock is held for at most `lockTtlMs` (default: the interval, or 5 minutes for cron patterns). `app.cron.trigger(name)` runs a job without the lock.
+
+ExisJS releases the lock when a run ends. Instances fire their timers a few milliseconds apart, and interval jobs start whenever each instance booted, so a job that finishes faster than that gap could run again on another instance in the same tick. `minHoldMs` keeps the lock for at least that long after it was taken; set it a little below the job's interval:
+
+```typescript filename="src/lib/redis.ts"
+export const stores = redisStores(redis, { cronLock: { minHoldMs: 1000 } })
+```
+
+---
+
+## `@Cacheable` results
+
+Set the store in `exis.config.ts`:
+
+```typescript filename="exis.config.ts"
+import { defineConfig } from 'exisjs'
+import { stores } from './src/lib/redis'
+
+export default defineConfig({
+  cache: { store: stores.cache },
+})
+```
+
+Values are saved as JSON with a `PX` expiry (the `@Cacheable` TTL, or 5 minutes when none is given; change it with `cache: { defaultTtlMs }` in `redisStores` options). A cached `null` stays `null`; a miss is `undefined`. Cache only JSON-safe data: a `Date` comes back as a string. If Redis fails, the method runs uncached and a warning is logged.
+
+---
+
+## Keys
+
+Every key starts with a prefix, `exis:` by default:
+
+| Store       | Key                                                                                       |
+| :---------- | :---------------------------------------------------------------------------------------- |
+| Rate limit  | `exis:rl:<key>`                                                                           |
+| Idempotency | `exis:idem:<key>` (response), `exis:idem-claim:<key>` (held while the first request runs) |
+| Cron lock   | `exis:cron:<job name>`                                                                    |
+| Cache       | `exis:cache:<key>`                                                                        |
+
+Every key has an expiry, so nothing is left behind. Give each app its own prefix when several apps share one Redis database:
+
+```typescript
+redisStores(redis, { prefix: 'billing:' })
+```
+
+---
+
+## node-redis
+
+The stores call five commands, described by the `RedisClientLike` interface: `eval`, `evalsha` (optional), `get`, `set(key, value, 'PX', ms, 'NX'?)` and `del`. An `ioredis` client (`Redis` or `Cluster`) fits as is. Wrap a [node-redis](https://github.com/redis/node-redis) client like this:
+
+```typescript filename="src/lib/redis.ts"
+import { createClient } from 'redis'
+import { redisStores, type RedisArg, type RedisClientLike } from '@exisjs/redis'
+
+const client = await createClient({ url: process.env.REDIS_URL }).connect()
+
+const split = (n: number, args: RedisArg[]) => ({
+  keys: args.slice(0, n).map(String),
+  arguments: args.slice(n).map(String),
+})
+
+const redis: RedisClientLike = {
+  eval: (script, n, ...args) => client.eval(script, split(n, args)),
+  evalsha: (sha, n, ...args) => client.evalSha(sha, split(n, args)),
+  get: (key) => client.get(key),
+  set: (key, value, _px, ttlMs, nx) =>
+    client.set(key, value, { PX: ttlMs, NX: nx === 'NX' }),
+  del: (key) => client.del(key),
+}
+
+export const stores = redisStores(redis)
+```
+
+With Redis Cluster, each command touches one key, so the stores work on any slot.
+
+---
+
+## Testing your own store
+
+`runStoreConformance` from `exisjs/testing` checks a store against the contracts, including concurrent calls. `@exisjs/redis` runs it against a real Redis in CI:
+
+```typescript filename="tests/stores.test.ts"
+import Redis from 'ioredis'
+import { runStoreConformance } from 'exisjs/testing'
+import {
+  RedisRateLimitStore,
+  RedisIdempotencyStore,
+  RedisCronLock,
+  RedisCacheStore,
+} from '@exisjs/redis'
+
+const redis = new Redis(process.env.REDIS_URL!)
+
+runStoreConformance('redis', {
+  rateLimit: { create: () => new RedisRateLimitStore(redis) },
+  idempotency: { create: () => new RedisIdempotencyStore(redis) },
+  cronLock: { create: () => new RedisCronLock(redis) },
+  cache: {
+    create: () => new RedisCacheStore(redis),
+    destroy: () => void redis.quit(),
+  },
+})
+```

@@ -40,6 +40,7 @@ Documentation follows the [Diátaxis Framework](https://diataxis.fr/), separatin
 - [`deployment.mdx`](./deployment.mdx): Docker images, build-time secrets (`--skip-env-check`), graceful shutdown, health checks and migrations.
 - [`scaling.mdx`](./scaling.mdx): Running more than one instance: shared stores, background work, `trustProxy`, readiness, database pool sizing and graceful shutdown.
 - [`mongo.mdx`](./mongo.mdx): Shared stores with MongoDB (`@exisjs/mongo`): rate limits, idempotency keys, cron locks and the `@Cacheable` cache across instances.
+- [`redis.mdx`](./redis.mdx): Shared stores with Redis (`@exisjs/redis`): rate limits, idempotency keys, cron locks and `@Cacheable` results across instances.
 - [`config.mdx`](./config.mdx): Global configuration options in `exis.config.ts`, lifecycle phases, clustering, and file watcher settings.
 - [`exisjs-mcp.mdx`](./exisjs-mcp.mdx): Model Context Protocol (MCP) server integration for IDE AI assistants.
 
