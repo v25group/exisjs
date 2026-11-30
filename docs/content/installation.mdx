@@ -240,10 +240,10 @@ Add the standard ExisJS CLI commands to `package.json`:
 Upgrade `exisjs` and `@exisjs/cli` together, in one command:
 
 ```bash
-npm install exisjs@0.11.0 @exisjs/cli@0.11.0 --save-exact
+npm install exisjs@latest @exisjs/cli@latest --save-exact
 ```
 
-Come from 0.10.x with two separate commands and npm stops with `ERESOLVE`: the installed 0.10.x CLI requires exactly the old `exisjs`. npm keeps `@exisjs/cli` in `devDependencies`. From 0.11 on, the CLI accepts any 0.11.x `exisjs` (`~0.11.0`), so later patch upgrades don't have this problem.
+To pin a release, name it in both places, for example `exisjs@0.11.1 @exisjs/cli@0.11.1`. Come from 0.10.x with two separate commands and npm stops with `ERESOLVE`: the installed 0.10.x CLI requires exactly the old `exisjs`. npm keeps `@exisjs/cli` in `devDependencies`. From 0.11 on, the CLI accepts any 0.11.x `exisjs` (`~0.11.0`), so later patch upgrades don't have this problem.
 
 ## Verifying the Installation
 
