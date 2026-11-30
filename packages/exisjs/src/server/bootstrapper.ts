@@ -135,7 +135,69 @@ export class ServerBootstrapper {
       }
     }
 
+    // The onListen hook runs last: after the port is bound and the banner
+    // is printed, so what it logs sits under the banner
+    if (this.app.onListenHook) {
+      const previous = onListen
+      const logsDefault = !previous
+      onListen = async (address) => {
+        if (previous) await previous(address)
+        else if (
+          logsDefault &&
+          !process.env.__EXIS_DEV_SERVER &&
+          !process.env.__EXIS_CLI
+        ) {
+          // The engines log this themselves when nothing listens
+          const url = `http://${host === '0.0.0.0' ? 'localhost' : host}:${address.port}`
+          this.app.log.info(
+            { url, env: this.app.options.env },
+            `Server running at ${url}`
+          )
+        }
+        await this.runOnListenHook(address)
+      }
+    }
+
     return this.engine.listen(port, host, options, onListen as any)
+  }
+
+  /**
+   * Runs `onListen(app, address)`. An error is reported (the dev error
+   * output in development, one JSON line in production) and never stops the
+   * server: it is already accepting requests.
+   */
+  private async runOnListenHook(address: {
+    port: number
+    host: string
+  }): Promise<void> {
+    const hook = this.app.onListenHook
+    if (typeof hook !== 'function') return
+    try {
+      await hook(this.app, address)
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err : new Error(String(err))
+      try {
+        const { formatDevError, errorLogRecord } =
+          await import('../error/overlay')
+        if (process.env.NODE_ENV === 'production') {
+          const record = errorLogRecord(error)
+          console.error(
+            JSON.stringify({
+              ...record,
+              level: 50,
+              msg: String(record.msg).replace(
+                'Server failed to start',
+                'onListen hook failed (the server keeps running)'
+              ),
+            })
+          )
+        } else {
+          formatDevError(error, { title: 'onListen failed' })
+        }
+      } catch {
+        console.error('[exis] onListen failed:', error)
+      }
+    }
   }
 
   /**

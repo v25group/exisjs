@@ -28,6 +28,11 @@ export class PluginManager {
   public onStartHook?: (app: App) => void | Promise<void>
   /** Runs after onStart and after the databases connect, before the port opens */
   public onReadyHook?: (app: App) => void | Promise<void>
+  /** Runs after the port is bound and the startup banner is printed */
+  public onListenHook?: (
+    app: App,
+    address: { port: number; host: string }
+  ) => void | Promise<void>
   public onCloseHook?: (app: App) => void | Promise<void>
 
   constructor(private app: App) {}

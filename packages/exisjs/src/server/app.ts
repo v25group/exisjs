@@ -107,6 +107,13 @@ export class App<TRoutes extends Record<string, any> = {}> {
     if (typeof this.onReadyHook === 'function') await this.onReadyHook(this)
   }
 
+  get onListenHook() {
+    return this.pluginManager.onListenHook
+  }
+  set onListenHook(cb) {
+    this.pluginManager.onListenHook = cb
+  }
+
   get onCloseHook() {
     return this.pluginManager.onCloseHook
   }

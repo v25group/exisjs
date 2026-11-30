@@ -243,6 +243,11 @@ export default class RootServer {
     // src/database/sync.ts and seed.ts (run by exisjs db sync / db seed).
   }
 
+  async onListen(_app${paramType}) {
+    // Runs after the port is bound and the banner is printed: start jobs
+    // and log here, after the banner.
+  }
+
   async onClose(_app${paramType}) {
     // Runs during graceful shutdown: release what ExisJS does not manage
     // (queues, browser sessions, workers). Registered databases are
@@ -267,6 +272,11 @@ export default exis({
     // opens: per-instance work that needs a connected database, such as
     // warming a cache. Indexes and seed data do not belong here: put them in
     // src/database/sync.ts and seed.ts (run by exisjs db sync / db seed).
+  },
+
+  async onListen(_app) {
+    // Runs after the port is bound and the banner is printed: start jobs
+    // and log here, after the banner.
   },
 
   async onClose(_app) {

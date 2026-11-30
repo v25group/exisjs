@@ -5,6 +5,15 @@ export interface ExisAppOptions extends ExisConfig {
   onStart?: (app: App) => void | Promise<void>
   /** After onStart and after the databases connect, before the port opens */
   onReady?: (app: App) => void | Promise<void>
+  /**
+   * After the port is bound and the startup banner is printed. Start jobs and
+   * log here: the lines appear under the banner. An error is logged and does
+   * not stop the server.
+   */
+  onListen?: (
+    app: App,
+    address: { port: number; host: string }
+  ) => void | Promise<void>
   onClose?: (app: App) => void | Promise<void>
 }
 
@@ -25,6 +34,9 @@ export class ExisAppDefinition {
     }
     if (this.options.onReady) {
       app.onReadyHook = this.options.onReady
+    }
+    if (this.options.onListen) {
+      app.onListenHook = this.options.onListen
     }
     if (this.options.onClose) {
       app.onCloseHook = this.options.onClose

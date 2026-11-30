@@ -23,6 +23,7 @@ export async function resolveAppFromModule(mod: any): Promise<App | null> {
     const instance = new AppClass(app.options)
     if (app.options.onStart) instance.onStartHook = app.options.onStart
     if (app.options.onReady) instance.onReadyHook = app.options.onReady
+    if (app.options.onListen) instance.onListenHook = app.options.onListen
     if (app.options.onClose) instance.onCloseHook = app.options.onClose
     setActiveAppInstance(instance)
     return instance
@@ -56,6 +57,10 @@ export async function resolveAppFromModule(mod: any): Promise<App | null> {
     }
     if (typeof serverInstance.onReady === 'function') {
       instance.onReadyHook = () => serverInstance.onReady(instance)
+    }
+    if (typeof serverInstance.onListen === 'function') {
+      instance.onListenHook = (_app, address) =>
+        serverInstance.onListen(instance, address)
     }
     instance.onCloseHook = async () => {
       if (typeof serverInstance.onClose === 'function') {
