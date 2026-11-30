@@ -264,28 +264,34 @@ describe('Core Deficiencies Enhancements', () => {
       try {
         await generateCrud('product', tempDir)
 
+        // Named files are the default since 0.11
         const routePath = path.join(
           tempDir,
           'src',
           'http',
           'product',
-          'route.ts'
+          'product.route.ts'
         )
         const schemaPath = path.join(
           tempDir,
           'src',
           'http',
           'product',
-          'schema.ts'
+          'product.schema.ts'
         )
         const servicePath = path.join(
           tempDir,
           'src',
           'http',
           'product',
-          'service.ts'
+          'product.service.ts'
         )
-        const modelPath = path.join(tempDir, 'src', 'models', 'Product.ts')
+        const modelPath = path.join(
+          tempDir,
+          'src',
+          'models',
+          'product.model.ts'
+        )
 
         const [routeContent, schemaContent, serviceContent, modelContent] =
           await Promise.all([

@@ -82,17 +82,39 @@ describe('Exis CLI E2E', () => {
     )
 
     expect(stdout).toContain(
-      'Generated Functional route in src/http/e2eTest/route.ts'
+      'Generated Functional route in src/http/e2eTest/e2eTest.route.ts'
     )
 
     const apiDir = path.join(tmpDir, 'src', 'http', 'e2eTest')
     expect(fs.existsSync(apiDir)).toBe(true)
 
-    const routeFile = path.join(apiDir, 'route.ts')
+    const routeFile = path.join(apiDir, 'e2eTest.route.ts')
     expect(fs.existsSync(routeFile)).toBe(true)
 
     const content = fs.readFileSync(routeFile, 'utf-8')
     expect(content).toContain('controller')
+  })
+
+  it('generate writes plain names with --plain; --named is accepted', async () => {
+    const plain = await execAsync(
+      `node "${cliPath}" generate resource e2ePlain --plain`,
+      { cwd: tmpDir }
+    )
+    expect(plain.stdout).toContain('route.ts, schema.ts, service.ts')
+    const plainDir = path.join(tmpDir, 'src', 'http', 'e2ePlain')
+    for (const file of ['route.ts', 'schema.ts', 'service.ts']) {
+      expect(fs.existsSync(path.join(plainDir, file))).toBe(true)
+    }
+
+    await execAsync(`node "${cliPath}" generate resource e2eNamed --named`, {
+      cwd: tmpDir,
+    })
+    const namedDir = path.join(tmpDir, 'src', 'http', 'e2eNamed')
+    for (const kind of ['route', 'schema', 'service']) {
+      expect(fs.existsSync(path.join(namedDir, `e2eNamed.${kind}.ts`))).toBe(
+        true
+      )
+    }
   })
 
   it('inspects routes from TypeScript entry file using exisjs routes', async () => {

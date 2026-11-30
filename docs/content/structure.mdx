@@ -97,7 +97,7 @@ Within `src/http/`, each file name denotes a specific role in the HTTP lifecycle
 
 ## Naming Feature Files
 
-Name files after their feature, so editor tabs and search results say which feature a file belongs to. Plain `route.ts` still works, but use one style across a project; `exisjs doctor` warns when a project mixes them. `exisjs generate` needs `--named` for this style today.
+Name files after their feature, so editor tabs and search results say which feature a file belongs to. Plain `route.ts` still works, but use one style across a project; `exisjs doctor` warns when a project mixes them. `exisjs generate` writes named files by default (`users/users.route.ts`, `users.service.ts`, `users.schema.ts`); `--plain` writes `route.ts`, `service.ts` and `schema.ts` instead.
 
 The router only cares about the end of a name: `*.route.ts` and `*.boundary.ts` are loaded automatically, and must be named exactly that way. `*.schema.ts`, `*.service.ts` and `*.shared.ts` are conventions the router never loads; you import them yourself.
 

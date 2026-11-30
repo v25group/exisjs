@@ -8,6 +8,34 @@ import {
 } from 'exisjs/internal'
 import { c, banner } from '../utils'
 
+const DATABASE_WORK =
+  /\b(createIndex(?:es)?|ensureIndex(?:es)?|syncIndexes|seed\w*)\s*\(/g
+
+/**
+ * The database calls (createIndex, ensureIndexes, syncIndexes, seed...) in the
+ * body of `onStart` in a server entry. A text heuristic: it finds the
+ * `onStart` method or property and scans to its matching brace.
+ */
+export function findDatabaseWorkInOnStart(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+  // onStart(app) {, onStart: async (app) => {, onStart: async function (app) {
+  const start =
+    /\bonStart\s*(?:\([^)]*\)|:\s*(?:async\s+)?(?:function\s*\w*\s*\([^)]*\)|(?:\([^)]*\)|\w+)\s*=>))[^{;]*\{/.exec(
+      code
+    )
+  if (!start) return []
+  let depth = 1
+  let i = start.index + start[0].length
+  for (; i < code.length && depth > 0; i++) {
+    if (code[i] === '{') depth++
+    else if (code[i] === '}') depth--
+  }
+  const body = code.slice(start.index + start[0].length, i)
+  const found = new Set<string>()
+  for (const m of body.matchAll(DATABASE_WORK)) found.add(`${m[1]}()`)
+  return [...found]
+}
+
 interface CheckResult {
   category: string
   name: string
@@ -140,6 +168,24 @@ export async function doctorCommand(
         'Could not find entry file (expected src/http/server.ts or http/server.ts)',
       hint: 'Scaffold a server entry point using "exis generate route users" or create src/http/server.ts.',
     })
+  }
+
+  // Index and seed work in onStart runs in every instance on every boot, and
+  // before the databases connect
+  if (resolvedEntry) {
+    const onStartWork = findDatabaseWorkInOnStart(
+      fs.readFileSync(resolvedEntry, 'utf8')
+    )
+    if (onStartWork.length > 0) {
+      const relEntry = path.relative(cwd, resolvedEntry).replace(/\\/g, '/')
+      results.push({
+        category: 'Database',
+        name: 'Index & Seed Work at Start',
+        status: 'warn',
+        message: `onStart in ${relEntry} appears to call ${onStartWork.join(', ')}`,
+        hint: 'Move it to src/database/sync.ts (indexes) or src/database/seed.ts (default data) and run `exisjs db sync && exisjs db seed` once per deploy. Per-instance work that needs the database belongs in onReady.',
+      })
+    }
   }
 
   // Check HTTP directory

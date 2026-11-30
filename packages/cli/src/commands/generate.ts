@@ -10,6 +10,31 @@ function toPascalCase(name: string) {
     .join('')
 }
 
+export interface GenerateOptions {
+  oop?: boolean
+  /** Plain file names (route.ts, service.ts) instead of named ones */
+  plain?: boolean
+  /** Named files are the default; kept so `--named` still works */
+  named?: boolean
+}
+
+/** users -> users.route.ts, or route.ts with --plain */
+function fileName(name: string, kind: string, options: GenerateOptions) {
+  return options.plain ? `${kind}.ts` : `${path.basename(name)}.${kind}.ts`
+}
+
+/** The import specifier of a sibling file, without the extension */
+function importPath(name: string, kind: string, options: GenerateOptions) {
+  return './' + fileName(name, kind, options).replace(/\.ts$/, '')
+}
+
+/** users -> users.model.ts, or Users.ts with --plain */
+function modelFileName(name: string, options: GenerateOptions) {
+  return options.plain
+    ? `${toPascalCase(name)}.ts`
+    : fileName(name, 'model', options)
+}
+
 async function ensureDir(dir: string) {
   try {
     await fs.mkdir(dir, { recursive: true })
@@ -22,11 +47,11 @@ async function ensureDir(dir: string) {
 export async function generateController(
   name: string,
   cwd = process.cwd(),
-  options: { oop?: boolean; named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'http', name)
   await ensureDir(targetDir)
-  const filename = options.named ? `${name}.route.ts` : 'route.ts'
+  const filename = fileName(name, 'route', options)
   const filePath = path.join(targetDir, filename)
   try {
     const stat = await fs.stat(filePath)
@@ -52,12 +77,12 @@ export async function generateController(
 export async function generateModel(
   name: string,
   cwd = process.cwd(),
-  options: { named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'models')
   await ensureDir(targetDir)
   const capitalizedName = toPascalCase(name)
-  const filename = options.named ? `${name}.model.ts` : `${capitalizedName}.ts`
+  const filename = modelFileName(name, options)
 
   const code = `export interface ${capitalizedName} {
   id: string
@@ -78,13 +103,13 @@ export type Update${capitalizedName}Input = Partial<Create${capitalizedName}Inpu
 export async function generateService(
   name: string,
   cwd = process.cwd(),
-  options: { oop?: boolean; named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'http', name)
   await ensureDir(targetDir)
   const capitalizedName = toPascalCase(name)
-  const filename = options.named ? `${name}.service.ts` : 'service.ts'
-  const schemaFile = options.named ? `./${name}.schema` : './schema'
+  const filename = fileName(name, 'service', options)
+  const schemaFile = importPath(name, 'schema', options)
 
   const code = options.oop
     ? `import { Injectable } from 'exisjs/decorators'
@@ -163,12 +188,12 @@ export async function delete${capitalizedName}(id: string) {
 export async function generateSchema(
   name: string,
   cwd = process.cwd(),
-  options: { named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'http', name)
   await ensureDir(targetDir)
   const capitalizedName = toPascalCase(name)
-  const filename = options.named ? `${name}.schema.ts` : 'schema.ts'
+  const filename = fileName(name, 'schema', options)
 
   const code = `import { tex } from 'exisjs/validator'
 import type { ResolveSchema } from 'exisjs/validator'
@@ -204,11 +229,11 @@ export type Update${capitalizedName}Dto = ResolveSchema<typeof Update${capitaliz
 export async function generateBoundary(
   name: string,
   cwd = process.cwd(),
-  options: { oop?: boolean; named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'http', name)
   await ensureDir(targetDir)
-  const filename = options.named ? `${name}.boundary.ts` : 'boundary.ts'
+  const filename = fileName(name, 'boundary', options)
   const filePath = path.join(targetDir, filename)
 
   const capitalizedName = toPascalCase(name)
@@ -314,18 +339,18 @@ export default cron({
 export async function generateResource(
   name: string,
   cwd = process.cwd(),
-  options: { oop?: boolean; named?: boolean } = {}
+  options: GenerateOptions = {}
 ) {
   const targetDir = path.join(cwd, 'src', 'http', name)
   await ensureDir(targetDir)
   const capitalizedName = toPascalCase(name)
 
-  const schemaFile = options.named ? `./${name}.schema` : './schema'
-  const serviceFile = options.named ? `./${name}.service` : './service'
-  const routeFilename = options.named ? `${name}.route.ts` : 'route.ts'
-  const schemaFilename = options.named ? `${name}.schema.ts` : 'schema.ts'
-  const serviceFilename = options.named ? `${name}.service.ts` : 'service.ts'
-  const modelFilename = `${capitalizedName}.ts`
+  const schemaFile = importPath(name, 'schema', options)
+  const serviceFile = importPath(name, 'service', options)
+  const routeFilename = fileName(name, 'route', options)
+  const schemaFilename = fileName(name, 'schema', options)
+  const serviceFilename = fileName(name, 'service', options)
+  const modelFilename = modelFileName(name, options)
 
   // 1. Generate model
   await generateModel(name, cwd, options)

@@ -347,6 +347,8 @@ export default exis({
 
 **The start order.** `onStart(app)` runs first; databases registered there (or by plugins) connect next; then `onReady(app)` runs; then the server starts listening and prints that it is ready. Database work at start, such as creating indexes or warming a cache, belongs in `onReady`: in `onStart` the database isn't connected yet, so the work races the connect, and a failed connect shows up as an unrelated driver error such as `Topology is closed`. If a required database fails to connect, `onReady` doesn't run and the server doesn't start. A class-based server can define an `onReady(app)` method the same way. (`app.onReady(cb)`, used by plugins, is different: it runs just after the port is bound.)
 
+**Indexes and seed data in production.** `onReady` runs in every instance on every start. For an app with more than one instance, or many restarts, move index creation to `src/database/sync.ts` and default data to `src/database/seed.ts`, and run [`exisjs db sync && exisjs db seed`](/docs/cli/commands#exisjs-db) once per deploy. Those commands run `onStart` and connect the databases registered here, but don't run `onReady`.
+
 **When a database can't connect at start.** The same rule applies to `exisjs start`, `node .exis/server/main.js`, `app.boot()` and `createTestContext()`:
 
 | `required` | What happens |

@@ -182,6 +182,38 @@ program
     await runCommand(scriptOrCmd, args, options)
   })
 
+// ─── db ───────────────────────────────────────────────────────────────────────
+
+program
+  .command('db')
+  .description(
+    'Deploy steps: sync indexes (src/database/sync.ts) or seed data (src/database/seed.ts)'
+  )
+  .argument('<step>', 'sync | seed')
+  .option(
+    '--built',
+    'Run the `exisjs build` output (.exis/server) instead of the source'
+  )
+  .option('-m, --mode <mode>', 'Environment mode to load (e.g. production)')
+  .addHelpText(
+    'after',
+    `
+Each step is a file with a default-exported async function:
+  src/database/sync.ts   exisjs db sync   create or update indexes
+  src/database/seed.ts   exisjs db seed   insert default data (idempotent)
+
+The app boots without listening: .env and exis.config load, onStart runs and
+the databases registered with registerDatabase() connect. onReady does not
+run. The exit code is 1 if the step or a database connection fails.
+
+Run both once per release, before the new version starts:
+  exisjs db sync && exisjs db seed`
+  )
+  .action(async (step, options) => {
+    const { dbCommand } = await import('./commands/db')
+    await dbCommand(step, options)
+  })
+
 // ─── info ─────────────────────────────────────────────────────────────────────
 
 program
@@ -236,6 +268,9 @@ if (process.argv.length === 2) {
     `    ${c.cyan}exisjs run <file>${c.reset}       Run script or tool with ExisJS .env loaded`
   )
   console.log(
+    `    ${c.cyan}exisjs db sync|seed${c.reset}     Sync indexes or seed data (deploy step)`
+  )
+  console.log(
     `    ${c.cyan}exisjs doctor${c.reset}           Run project health and environment diagnostics`
   )
   console.log(
@@ -274,9 +309,11 @@ program
     'Generate using Class-Based (OOP) paradigm instead of Functional'
   )
   .option(
-    '-n, --named',
-    'Prefix filenames with the feature name (e.g. user.route.ts, user.schema.ts)'
+    '--plain',
+    'Plain file names (route.ts, service.ts, schema.ts) instead of users.route.ts'
   )
+  // Named files are the default since 0.11; the flag stays for old scripts
+  .option('-n, --named', 'Named files (the default): users.route.ts')
   .action(async (type, name, options) => {
     const {
       generateCrud,
@@ -324,7 +361,7 @@ program
         break
       case 'schema':
       case 'sc':
-        await generateSchema(name, cwd)
+        await generateSchema(name, cwd, options)
         break
       case 'boundary':
       case 'b':
