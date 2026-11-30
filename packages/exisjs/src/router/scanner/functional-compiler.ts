@@ -514,6 +514,9 @@ export function compileFunctionalController(config: any, app: App): Router {
     if (rc.upload !== undefined) {
       schema.upload = rc.upload
     }
+    if (rc.blankStrings !== undefined) {
+      schema.blankStrings = rc.blankStrings
+    }
 
     // Swagger / OpenAPI schema properties
     if (rc.summary) schema.summary = rc.summary

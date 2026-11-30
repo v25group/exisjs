@@ -9,6 +9,7 @@ import type {
   ExtractContextFromMiddlewares,
 } from '../types'
 import type { App } from '../server/app'
+import type { BlankStrings } from '../config/types'
 import { logger } from '../logger'
 
 /**
@@ -111,6 +112,12 @@ export interface BaseRouteConfig<TContext = Record<string, any>> {
   isPublic?: boolean
   host?: string | string[]
   timeoutMs?: number
+  /**
+   * What a blank string in an optional or nullable field of a JSON body
+   * becomes on this route: `'keep'`, `'null'` or `'omit'`. Overrides
+   * `validation.blankStrings` in `exis.config.ts`.
+   */
+  blankStrings?: BlankStrings
   timeout?: number | { ms: number; statusCode?: number; message?: string }
   redirect?: string | { url: string; statusCode?: number }
   httpCode?: number

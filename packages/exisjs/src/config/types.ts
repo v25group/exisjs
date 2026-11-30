@@ -70,6 +70,21 @@ export interface HelmetConfig {
     false | 'same-origin' | 'same-site' | 'cross-origin'
 }
 
+/** What a blank string in an optional or nullable field of a JSON body becomes */
+export type BlankStrings = 'keep' | 'null' | 'omit'
+
+export interface ValidationConfig {
+  /**
+   * `'keep'` (default): a blank string (`""` or whitespace only) stays as
+   * sent. `'null'`: it becomes `null` when the field is nullable, else it is
+   * left out. `'omit'`: it is left out, as if not sent. Required fields are
+   * never changed. Applies to object fields at every depth, not to array
+   * items. A route can override it with its own `blankStrings`. Query
+   * strings, forms and environment variables always treat a blank as left out.
+   */
+  blankStrings?: BlankStrings
+}
+
 export interface KeepAliveConfig {
   timeoutMs?: number
   headersTimeoutMs?: number
@@ -179,6 +194,8 @@ export interface ExisConfig {
    * 5 minutes. Raise it for large uploads over slow links; `0` turns it off.
    */
   requestTimeout?: number
+  /** How request bodies are validated */
+  validation?: ValidationConfig
   env?: 'development' | 'production' | 'test'
   compression?: boolean
   blockProbes?: boolean | import('../middleware/security').BlockProbesOptions

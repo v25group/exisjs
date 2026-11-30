@@ -141,6 +141,33 @@ type QueryInput = ResolveInput<typeof ReportQuery> // what a client sends: modul
 >
 > Calling `schema.parse(value)` yourself applies the form rule; pass `schema.parse(value, { keepBlankStrings: true })` to keep blank strings. `tex.env()` treats `NAME=` in `.env` as left out.
 
+### Blank strings in JSON bodies (`blankStrings`)
+
+A client that sends blank form fields as `""` (a mobile app, an old build) can have them stored as `null` or left out, without a `.sanitize()` on every field. Set it for the whole app in `exis.config.ts`, or for one route:
+
+```typescript filename="exis.config.ts"
+export default defineConfig({
+  validation: { blankStrings: 'null' }, // 'keep' (default) | 'null' | 'omit'
+})
+```
+
+```typescript filename="src/http/leads/route.ts"
+create: route.post('/', { body: LeadBody, blankStrings: 'omit', handle })
+// class route: @Post('/', { body: LeadBody, blankStrings: 'omit' })
+```
+
+| Mode | A blank string (`""` or only spaces) in an optional or nullable field becomes |
+| :--- | :--- |
+| `'keep'` (default) | itself, as the client sent it |
+| `'null'` | `null` when the field is nullable; otherwise the field is left out |
+| `'omit'` | left out, as if it was not sent (`null` when the field is only nullable, as for a form) |
+
+A required field is never changed: a blank in `tex.string()` still arrives as `""` and a `min` rule still fails. The setting applies to object fields at every depth, nested objects and objects inside arrays included, but not to the items of an array of strings (`['', 'a']` stays as it is). It applies to JSON bodies only: query strings, forms and `tex.env()` always treat a blank as left out. A route's `blankStrings` wins over the config.
+
+Because the blank never reaches the type check, a blank optional `tex.email()` no longer fails as an invalid address.
+
+For your own `parse()` calls, pass `{ blankStrings: 'null' }` (it wins over `keepBlankStrings`). `safeParse(data, options)`, `parseAsync(data, options)` and `safeParseAsync(data, options)` take the same options as `parse()`.
+
 ---
 
 ## Route Validation

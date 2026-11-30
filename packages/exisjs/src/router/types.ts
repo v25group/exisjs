@@ -1,3 +1,4 @@
+import type { BlankStrings } from '../config/types'
 import type { ExisRequest } from '../server/request'
 import type { ExisResponse } from '../server/response'
 
@@ -180,6 +181,11 @@ export interface RouteSchema<
   upload?: RouteUploadOptions | string
   timeout?: number | { ms: number; statusCode?: number; message?: string }
   timeoutMs?: number
+  /**
+   * What a blank string in an optional or nullable field of a JSON body
+   * becomes on this route. Overrides `validation.blankStrings` in the config.
+   */
+  blankStrings?: BlankStrings
   cors?: boolean | import('../config/types').CorsConfig
   host?: string | string[]
   filters?: any | any[]

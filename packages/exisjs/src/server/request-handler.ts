@@ -25,15 +25,21 @@ export class RequestHandler {
     this.app.applyBuiltins()
     if (this.app.globalMiddleware.length === 0) {
       this._compiledPipeline = [
-        (req, res, next) =>
+        (req, res, next) => {
+          ;(req as any)._exisApp = this.app
           this.app.getRouter().handle(req, res, (err) => {
             // Route errors must reach the error handlers, not become a 404
             if (err) next(err)
             else notFound(req, res, noop)
-          }),
+          })
+        },
       ]
     } else {
       this._compiledPipeline = [
+        (req, _res, next) => {
+          ;(req as any)._exisApp = this.app
+          next()
+        },
         ...this.app.globalMiddleware,
         (req, res, next) => this.app.getRouter().handle(req, res, next),
         notFound,

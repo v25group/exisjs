@@ -547,7 +547,11 @@ export function validate(schema: ValidateSchema): Handler {
         req.body = schema.body.parse(
           req.body,
           type === '' || isJsonMediaType(type)
-            ? { keepBlankStrings: true }
+            ? {
+                blankStrings:
+                  (req as any)._exisApp?.options?.validation?.blankStrings ??
+                  'keep',
+              }
             : undefined
         )
       }

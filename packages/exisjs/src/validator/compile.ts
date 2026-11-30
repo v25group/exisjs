@@ -100,7 +100,11 @@ class Generator {
       let body = `let ${v}=${src}[${key}];`
       // A blank form field counts as left out (or null when only nullable)
       if (rule.optional || rule.nullable) {
-        const blank = rule.nullable && !rule.optional ? 'null' : 'undefined'
+        const blank = rule.nullable
+          ? rule.optional
+            ? 'K.nullify?null:undefined'
+            : 'null'
+          : 'undefined'
         body += `if(!K.keep&&typeof ${v}==="string"&&${v}.trim()==="")${v}=${blank};`
       }
       if (hasDefault) {

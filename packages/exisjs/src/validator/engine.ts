@@ -20,6 +20,15 @@ export interface ParseOptions {
    * does. The router sets this for JSON request bodies.
    */
   keepBlankStrings?: boolean
+  /**
+   * What a blank string (`""`, `"  "`) in an optional or nullable object field
+   * becomes. `'keep'` leaves it as sent; `'null'` makes it `null` when the
+   * field is nullable and leaves it out otherwise; `'omit'` leaves it out (as
+   * a blank form field is). A required field is never changed. Applies to
+   * object fields at every depth, not to array items. Wins over
+   * `keepBlankStrings` when both are set.
+   */
+  blankStrings?: 'keep' | 'null' | 'omit'
 }
 
 /** Result of `safeParse()`: the data, or the errors instead of a throw. */
@@ -491,13 +500,22 @@ export class TexEngine<T = any> {
    * failing field.
    */
   parse(data: any, options?: ParseOptions): T {
-    if (options?.keepBlankStrings !== undefined) {
-      const previous = blankStrings.keep
-      blankStrings.keep = options.keepBlankStrings
+    const mode =
+      options?.blankStrings ??
+      (options?.keepBlankStrings === undefined
+        ? undefined
+        : options.keepBlankStrings
+          ? 'keep'
+          : 'omit')
+    if (mode !== undefined) {
+      const previous = { ...blankStrings }
+      blankStrings.keep = mode === 'keep'
+      blankStrings.nullify = mode === 'null'
       try {
         return this.parse(data)
       } finally {
-        blankStrings.keep = previous
+        blankStrings.keep = previous.keep
+        blankStrings.nullify = previous.nullify
       }
     }
     const query = Boolean((this as any)._isQueryOrParam)
@@ -539,20 +557,23 @@ export class TexEngine<T = any> {
   }
 
   /** Like `parse()`, but returns `{ success, data }` or `{ success, errors }`. */
-  safeParse(data: any): SafeParseResult<T> {
-    return safely(() => this.parse(data))
+  safeParse(data: any, options?: ParseOptions): SafeParseResult<T> {
+    return safely(() => this.parse(data, options))
   }
 
   /** Runs `parse()`, then every `refineAsync()` rule, nested ones included. */
-  async parseAsync(data: any): Promise<T> {
-    const parsed = this.parse(data)
+  async parseAsync(data: any, options?: ParseOptions): Promise<T> {
+    const parsed = this.parse(data, options)
     const errors = await runAsyncRefinements(this, parsed)
     if (errors.length > 0) throw new ValidatorError(errors)
     return parsed
   }
 
-  safeParseAsync(data: any): Promise<SafeParseResult<T>> {
-    return safelyAsync(() => this.parseAsync(data))
+  safeParseAsync(
+    data: any,
+    options?: ParseOptions
+  ): Promise<SafeParseResult<T>> {
+    return safelyAsync(() => this.parseAsync(data, options))
   }
 
   toMongoSchema(): Record<string, any> {
@@ -665,17 +686,20 @@ export class TexTransformedEngine<In, Out> {
     return this.transformFn(validated)
   }
 
-  safeParse(data: any): SafeParseResult<Out> {
-    return safely(() => this.parse(data))
+  safeParse(data: any, options?: ParseOptions): SafeParseResult<Out> {
+    return safely(() => this.parse(data, options))
   }
 
-  async parseAsync(data: any): Promise<Out> {
-    const validated = await this.inner.parseAsync(data)
+  async parseAsync(data: any, options?: ParseOptions): Promise<Out> {
+    const validated = await this.inner.parseAsync(data, options)
     return this.transformFn(validated)
   }
 
-  safeParseAsync(data: any): Promise<SafeParseResult<Out>> {
-    return safelyAsync(() => this.parseAsync(data))
+  safeParseAsync(
+    data: any,
+    options?: ParseOptions
+  ): Promise<SafeParseResult<Out>> {
+    return safelyAsync(() => this.parseAsync(data, options))
   }
 
   toOpenApi(): Record<string, any> {
@@ -765,20 +789,27 @@ export class TexDiscriminatedUnionEngine<
     return engine.parse(data, options)
   }
 
-  safeParse(data: any): SafeParseResult<Variants[number]['_type']> {
-    return safely(() => this.parse(data))
+  safeParse(
+    data: any,
+    options?: ParseOptions
+  ): SafeParseResult<Variants[number]['_type']> {
+    return safely(() => this.parse(data, options))
   }
 
-  async parseAsync(data: any): Promise<Variants[number]['_type']> {
+  async parseAsync(
+    data: any,
+    options?: ParseOptions
+  ): Promise<Variants[number]['_type']> {
     const engine = this.variantFor(data)
     if (!engine) throw this.noMatch(data)
-    return engine.parseAsync(data)
+    return engine.parseAsync(data, options)
   }
 
   safeParseAsync(
-    data: any
+    data: any,
+    options?: ParseOptions
   ): Promise<SafeParseResult<Variants[number]['_type']>> {
-    return safelyAsync(() => this.parseAsync(data))
+    return safelyAsync(() => this.parseAsync(data, options))
   }
 
   toOpenApi(): Record<string, any> {

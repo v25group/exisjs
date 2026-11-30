@@ -602,8 +602,12 @@ export function compileFields(
  * in a query string, a form or an environment variable a blank field means
  * "left out". A JSON body can say `""` on purpose, so the router turns this
  * on while it validates one. Set only for one synchronous parse.
+ *
+ * `nullify` (with `keep` off) turns a blank string in an optional and
+ * nullable field into `null` instead of leaving it out: the `'null'` mode
+ * of the `blankStrings` parse option.
  */
-export const blankStrings = { keep: false }
+export const blankStrings = { keep: false, nullify: false }
 
 export function compileObject(
   schema: Record<string, string>,
@@ -636,7 +640,10 @@ export function compileObject(
           typeof value === 'string' &&
           value.trim() === ''
         ) {
-          value = field.nullable && !field.optional ? null : undefined
+          value =
+            field.nullable && (!field.optional || blankStrings.nullify)
+              ? null
+              : undefined
         }
         if (value === undefined || (value === null && !field.nullable)) {
           if (field.defaultRef) value = resolveDefault(field.defaultRef.value)

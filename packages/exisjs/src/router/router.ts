@@ -9,6 +9,7 @@ import type {
   Response,
 } from '../types'
 import { RadixTree } from './radix'
+import type { ParseOptions } from '../validator/engine'
 import { sendResult, toError } from './send-result'
 import { HttpError } from '../error/errors'
 import {
@@ -126,7 +127,7 @@ function compileValidator(
   router: Router<any>,
   validator: any,
   httpPart: string
-): ((val: any, options?: { keepBlankStrings?: boolean }) => any) | null {
+): ((val: any, options?: ParseOptions) => any) | null {
   if (router.validatorCompiler) {
     return router.validatorCompiler({ schema: validator, httpPart })
   }
@@ -248,10 +249,9 @@ export class Router<TRoutes extends Record<string, any> = {}> {
 
     if (schema?.body) {
       const bodyValidator: any = schema.body
+      const routeBlankStrings = schema.blankStrings
       let compiledBody:
-        | ((val: any, options?: { keepBlankStrings?: boolean }) => any)
-        | null
-        | undefined
+        ((val: any, options?: ParseOptions) => any) | null | undefined
       beforeHandler.unshift(async (req, res, next) => {
         let body: any
         try {
@@ -280,7 +280,15 @@ export class Router<TRoutes extends Record<string, any> = {}> {
           req.body = compiledBody
             ? compiledBody(
                 body,
-                isJson ? { keepBlankStrings: true } : undefined
+                isJson
+                  ? {
+                      blankStrings:
+                        routeBlankStrings ??
+                        (req as any)._exisApp?.options?.validation
+                          ?.blankStrings ??
+                        'keep',
+                    }
+                  : undefined
               )
             : await runPipeTransform(bodyValidator, body, 'body')
           next()

@@ -39,6 +39,7 @@ export function normalizeRouteSchema(
       'responses' in rawSchema ||
       'timeout' in rawSchema ||
       'timeoutMs' in rawSchema ||
+      'blankStrings' in rawSchema ||
       'upload' in rawSchema ||
       'cors' in rawSchema ||
       'filters' in rawSchema ||
