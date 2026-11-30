@@ -28,8 +28,11 @@ export interface CronJobOptions {
   /** Whether the job starts running automatically upon registration. Default: true */
   autoStart?: boolean
   /**
-   * How long the distributed lock (`app.cron.lock`) is held at most, in ms.
-   * Default: the interval, or 5 minutes for cron patterns.
+   * The least time the per-tick distributed lock (`app.cron.lock`) is held, in
+   * ms. The lock is not released after a run. It is held at least the interval
+   * for interval jobs and until about a second before the next run for cron
+   * patterns, whatever this is set to. Default: 5 minutes for one-off
+   * `timeout` jobs, otherwise those schedule-based values.
    */
   lockTtlMs?: number
   /** Number of retry attempts if the handler throws an error */
@@ -93,18 +96,13 @@ export interface TimeoutOptions {
 
 /**
  * Lets only one instance run a scheduled job when several instances of the
- * app are running. `acquire` returns false when another instance holds it.
+ * app are running.
  *
- * @example Redis
- * ```ts
- * app.cron.lock = {
- *   acquire: async (job, ttlMs) =>
- *     (await redis.set(`cron:${job}`, instanceId, 'PX', ttlMs, 'NX')) === 'OK',
- *   release: async (job) => {
- *     if ((await redis.get(`cron:${job}`)) === instanceId) await redis.del(`cron:${job}`)
- *   },
- * }
- * ```
+ * `acquire(key, ttlMs)` is called once per tick with `<job>:<tick time in ms>`
+ * and returns false when another instance already took that tick. ExisJS does
+ * not call `release` after a run: the lock stays until `ttlMs` has passed, so
+ * a later timer for the same tick is refused. It must be atomic; use
+ * `RedisCronLock` (`@exisjs/redis`) or `MongoCronLock` (`@exisjs/mongo`).
  */
 export interface CronLock {
   acquire(jobName: string, ttlMs: number): boolean | Promise<boolean>

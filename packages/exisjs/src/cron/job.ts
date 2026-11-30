@@ -15,6 +15,12 @@ import {
 /** The longest delay `setTimeout` accepts; Node turns anything longer into 1 ms. */
 const MAX_TIMER_MS = 2_147_483_647
 
+/** The longest a per-tick lock is held, however long the schedule gap is. */
+const MAX_LOCK_HOLD_MS = 24 * 60 * 60 * 1000
+
+/** Time before the next cron run at which a per-tick lock expires. */
+const LOCK_MARGIN_MS = 1000
+
 export class CronJob {
   public readonly name: string
   public readonly schedule?: string
@@ -171,7 +177,10 @@ export class CronJob {
     if (this.intervalMs !== undefined) {
       this.nextRun = new Date(Date.now() + this.intervalMs)
       this.runAt(this.nextRun, async () => {
-        await this.execute('interval')
+        // Align ticks so instances started at different times agree on them
+        const interval = this.intervalMs as number
+        const tick = Math.floor(Date.now() / interval) * interval
+        await this.execute('interval', tick, interval)
         if (this.status !== 'stopped' && this.status !== 'paused') {
           this.scheduleNextRun()
         }
@@ -187,8 +196,17 @@ export class CronJob {
           this.timezone
         )
         this.nextRun = nextDate
+        const parsed = this.parsedPattern
         this.runAt(nextDate, async () => {
-          await this.execute('cron')
+          let gapMs = 0
+          try {
+            gapMs =
+              getNextCronDate(parsed, nextDate, this.timezone).getTime() -
+              nextDate.getTime()
+          } catch {
+            // The lock then falls back to its configured TTL
+          }
+          await this.execute('cron', nextDate.getTime(), gapMs)
           if (this.status !== 'stopped' && this.status !== 'paused') {
             this.scheduleNextRun()
           }
@@ -223,7 +241,11 @@ export class CronJob {
   /**
    * Executes the handler inside an isolated error sandbox with overlap prevention.
    */
-  private async execute(triggerSource: string): Promise<any> {
+  private async execute(
+    triggerSource: string,
+    tickMs?: number,
+    gapMs = 0
+  ): Promise<any> {
     if (this.status === 'running' && this.preventOverlap) {
       this.app.log?.warn(
         { job: this.name },
@@ -232,15 +254,27 @@ export class CronJob {
       return
     }
 
-    // Scheduled runs take the cross-instance lock; trigger() runs on demand
+    // Scheduled runs take the cross-instance lock; trigger() runs on demand.
+    // The lock is per tick (name + scheduled time) and is NOT released after
+    // the run: an instance whose timer fires later for the same tick (clock
+    // skew, event-loop lag, a different boot time) finds it still held and
+    // skips. It expires on its own.
     const lock = (this.app as any).cron?.lock as CronLock | undefined
-    const useLock = lock !== undefined && triggerSource !== 'manual'
-    if (useLock) {
-      const ttlMs =
-        this.lockTtlMs ?? this.intervalMs ?? this.timeoutMs ?? 5 * 60 * 1000
+    if (lock !== undefined && triggerSource !== 'manual') {
+      const key = tickMs === undefined ? this.name : `${this.name}:${tickMs}`
+      const configured =
+        this.lockTtlMs ?? (tickMs === undefined ? 5 * 60 * 1000 : 0)
+      const ttlMs = Math.min(
+        Math.max(
+          configured,
+          gapMs - (this.intervalMs ? 0 : LOCK_MARGIN_MS),
+          1000
+        ),
+        Math.max(configured, MAX_LOCK_HOLD_MS)
+      )
       let acquired: boolean
       try {
-        acquired = await lock.acquire(this.name, ttlMs)
+        acquired = await lock.acquire(key, ttlMs)
       } catch (err: any) {
         this.app.log?.error(
           { err, job: this.name },
@@ -250,20 +284,7 @@ export class CronJob {
       }
       if (!acquired) return
     }
-    try {
-      return await this.runOnce()
-    } finally {
-      if (useLock) {
-        try {
-          await lock.release(this.name)
-        } catch (err: any) {
-          this.app.log?.error(
-            { err, job: this.name },
-            `[exis:cron] Could not release the lock for "${this.name}"`
-          )
-        }
-      }
-    }
+    return this.runOnce()
   }
 
   private async runOnce(): Promise<any> {

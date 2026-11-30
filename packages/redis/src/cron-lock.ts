@@ -11,13 +11,9 @@ import { HOLD_SCRIPT, RELEASE_SCRIPT } from './scripts'
 
 export interface RedisCronLockOptions extends RedisStoreOptions {
   /**
-   * Keeps a job locked for at least this long after it was acquired, in ms,
-   * even when the run ends sooner. Instances fire their timers a few
-   * milliseconds apart, and interval jobs start whenever each instance
-   * booted; without a minimum, a run shorter than that gap lets a second
-   * instance take the freed lock and run the same tick again. Set it a
-   * little below the job's interval (for example `1000` for a job every
-   * few seconds). Default 0: the lock is freed as soon as the run ends.
+   * Keeps a lock for at least this long after it was acquired, in ms, even
+   * when it is released sooner. Rarely needed: ExisJS locks each tick and
+   * does not release the lock after a run. Default 0.
    */
   minHoldMs?: number
 }
@@ -32,7 +28,7 @@ export interface RedisCronLockOptions extends RedisStoreOptions {
  *
  * @example
  * ```ts
- * app.cron.lock = new RedisCronLock(redis, { minHoldMs: 1000 })
+ * app.cron.lock = new RedisCronLock(redis)
  * ```
  */
 export class RedisCronLock implements CronLock {

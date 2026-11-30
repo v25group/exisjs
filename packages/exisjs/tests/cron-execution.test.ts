@@ -201,38 +201,127 @@ describe('Cron jobs under NODE_ENV=test (BUG-05)', () => {
   })
 })
 
+/** A shared lock that honours TTLs and records every decision. */
+function fakeLock() {
+  const expires = new Map<string, number>()
+  const granted: string[] = []
+  const denied: string[] = []
+  const ttls: number[] = []
+  let releases = 0
+  return {
+    granted,
+    denied,
+    ttls,
+    get releases() {
+      return releases
+    },
+    acquire: (key: string, ttlMs: number) => {
+      ttls.push(ttlMs)
+      if ((expires.get(key) ?? 0) > Date.now()) {
+        denied.push(key)
+        return false
+      }
+      expires.set(key, Date.now() + ttlMs)
+      granted.push(key)
+      return true
+    },
+    release: (key: string) => {
+      releases++
+      expires.delete(key)
+    },
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 describe('Distributed cron lock (ENT-1)', () => {
-  it('runs a scheduled job only on the instance that acquires the lock', async () => {
-    const held = new Set<string>()
-    const lock = {
-      acquire: (job: string) => {
-        if (held.has(job)) return false
-        held.add(job)
-        return true
-      },
-      release: (job: string) => {
-        held.delete(job)
-      },
-    }
+  it('runs a scheduled interval job once per tick across two instances', async () => {
+    const lock = fakeLock()
     let runs = 0
     const instances = [new App(), new App()]
-    for (const app of instances) {
+    for (const [n, app] of instances.entries()) {
+      if (n === 1) await sleep(300) // second instance boots 300ms later
       app.cron.autoStart = true
       app.cron.lock = lock
-      app.cron.interval(
-        'report',
-        20,
-        async () => {
-          runs++
-          // Holds the lock well past the other instance's ticks
-          await new Promise((r) => setTimeout(r, 300))
-        },
-        { preventOverlap: true }
-      )
+      app.cron.interval('report', 500, async () => {
+        runs++ // a 1ms job: finishes long before the other instance's timer
+        await sleep(1)
+      })
     }
-    await new Promise((r) => setTimeout(r, 150))
+    await sleep(2300)
     for (const app of instances) app.cron.stopAll()
-    // Both instances tick every 20ms; only the lock holder runs the job
-    expect(runs).toBe(1)
+
+    // Every tick ran exactly once, and the lock was never released early
+    expect(runs).toBe(lock.granted.length)
+    expect(new Set(lock.granted).size).toBe(lock.granted.length)
+    expect(lock.releases).toBe(0)
+    for (const key of lock.granted) {
+      const [name, tick] = key.split(':')
+      expect(name).toBe('report')
+      expect(Number(tick) % 500).toBe(0)
+    }
+    // The lock covers the whole interval
+    expect(Math.min(...lock.ttls)).toBeGreaterThanOrEqual(500)
+  })
+
+  it('runs a cron pattern once per tick across two instances', async () => {
+    const lock = fakeLock()
+    let runs = 0
+    const instances = [new App(), new App()]
+    for (const [n, app] of instances.entries()) {
+      if (n === 1) await sleep(300)
+      app.cron.autoStart = true
+      app.cron.lock = lock
+      app.cron.schedule({
+        name: 'every-second',
+        schedule: '* * * * * *',
+        run: async () => {
+          runs++
+          await sleep(1)
+        },
+      })
+    }
+    await sleep(2600)
+    for (const app of instances) app.cron.stopAll()
+
+    expect(runs).toBeGreaterThanOrEqual(2)
+    expect(runs).toBe(lock.granted.length)
+    expect(new Set(lock.granted).size).toBe(lock.granted.length)
+    for (const key of lock.granted) {
+      expect(Number(key.split(':')[1]) % 1000).toBe(0)
+    }
+    // Both instances fire for each tick; the later one is refused
+    expect(lock.denied.length).toBeGreaterThan(0)
+    expect(lock.releases).toBe(0)
+  })
+
+  it('does not run a tick again after the first run finished', async () => {
+    const lock = fakeLock()
+    const app = new App()
+    app.cron.autoStart = true
+    app.cron.lock = lock
+    let runs = 0
+    app.cron.interval('once-per-tick', 100, () => {
+      runs++
+    })
+    // A second instance firing for the tick of the first run
+    const key = () => lock.granted[0]
+    await sleep(160)
+    app.cron.stopAll()
+    expect(runs).toBeGreaterThanOrEqual(1)
+    expect(lock.acquire(key(), 100)).toBe(false)
+  })
+
+  it('skips a run while another instance holds the lock', async () => {
+    const app = new App()
+    app.cron.autoStart = true
+    app.cron.lock = { acquire: () => false, release: () => {} }
+    let runs = 0
+    app.cron.interval('report', 20, () => {
+      runs++
+    })
+    await sleep(80)
+    app.cron.stopAll()
+    expect(runs).toBe(0)
   })
 })

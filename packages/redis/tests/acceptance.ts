@@ -41,7 +41,6 @@ export function twoInstanceAcceptance(
     ): Promise<App> {
       const stores = redisStores(client, {
         prefix,
-        cronLock: { minHoldMs: 500 },
       })
       const app = await exis({
         memoryStoreWarning: false,
@@ -133,11 +132,12 @@ export function twoInstanceAcceptance(
           schedule: '* * * * * *',
           run: async () => {
             ticks.push(Math.floor(Date.now() / 1000))
-            await wait(20)
+            await wait(1)
           },
         })
       }
       await boot(ca, setup)
+      await wait(300) // the second instance boots later
       await boot(cb, setup)
       await wait(3200)
       for (const app of apps) app.cron.stopAll()

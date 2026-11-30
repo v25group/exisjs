@@ -69,14 +69,16 @@ if (!MONGODB_URL) {
           schedule: '* * * * * *',
           async run({ startedAt }) {
             runs.push(Math.round(startedAt.getTime() / 1000))
-            // Hold the lock while the other instance's timer fires
-            await wait(300)
+            // A fast job: it ends long before the other instance's timer
+            await wait(1)
           },
         })
         apps.push(app)
       }
       try {
-        for (const app of apps) app.cron.startAll()
+        apps[0].cron.startAll()
+        await wait(300) // the second instance boots later
+        apps[1].cron.startAll()
         await wait(3500)
       } finally {
         for (const app of apps) app.cron.stopAll()

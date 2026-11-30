@@ -21,7 +21,6 @@ import { redisStores } from '@exisjs/redis'
 
 export const stores = redisStores(new Redis(process.env.REDIS_URL!), {
   prefix: 'exis:', // the default
-  cronLock: { minHoldMs: 1000 },
 })
 ```
 
@@ -36,7 +35,7 @@ Every class also takes `(client, options?)` directly.
 
 - **Rate limit:** fixed windows, one atomic Lua script per hit (`INCR` and `PEXPIRE`). Implements `increment`, `get` and `reset`.
 - **Idempotency:** responses as JSON with a `PX` TTL. `claim` is `SET NX PX` with a token, `release` deletes that claim only.
-- **Cron lock:** `SET NX PX` with a random token, released with a compare-and-delete script. `minHoldMs` keeps the lock briefly after a short run, so an instance whose timer fires a few milliseconds later does not run the same tick again.
+- **Cron lock:** `SET NX PX` with a random token, released with a compare-and-delete script. ExisJS locks each tick and does not release it after the run, so a later timer for the same tick is refused. `minHoldMs` is optional and no longer needed.
 - **Cache:** JSON values with a `PX` TTL (default 5 minutes). A cached `null` stays `null`; a miss is `undefined`.
 
 Keys: `<prefix>rl:<key>`, `<prefix>idem:<key>`, `<prefix>idem-claim:<key>`, `<prefix>cron:<job>`, `<prefix>cache:<key>`.

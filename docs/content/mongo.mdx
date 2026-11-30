@@ -80,7 +80,7 @@ export default exis({
 })
 ```
 
-Each tick, the instance that takes the lock runs the job; the others skip it. The lock is released when the run ends and expires after `lockTtlMs` if the instance dies. Only the holder can release it.
+Each tick, the instance that takes the lock runs the job; the others skip it. ExisJS locks each tick (job name plus scheduled time) and does not release the lock after the run, so an instance whose timer fires later cannot run the same tick again. The lock expires on its own. Only the holder can release it.
 
 ### `@Cacheable`
 

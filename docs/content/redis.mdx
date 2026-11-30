@@ -116,11 +116,7 @@ export default exis({
 
 `acquire` is `SET NX PX` with a random token, and `release` deletes the key with a compare-and-delete script, so an instance whose lock expired mid-run never frees a lock another instance holds. The lock is held for at most `lockTtlMs` (default: the interval, or 5 minutes for cron patterns). `app.cron.trigger(name)` runs a job without the lock.
 
-ExisJS releases the lock when a run ends. Instances fire their timers a few milliseconds apart, and interval jobs start whenever each instance booted, so a job that finishes faster than that gap could run again on another instance in the same tick. `minHoldMs` keeps the lock for at least that long after it was taken; set it a little below the job's interval:
-
-```typescript filename="src/lib/redis.ts"
-export const stores = redisStores(redis, { cronLock: { minHoldMs: 1000 } })
-```
+ExisJS locks each tick (job name plus scheduled time) and does not release the lock after the run, so a job that finishes quickly is not run again by an instance whose timer fires later. The lock expires on its own. `minHoldMs` is no longer needed; it is still accepted and keeps the lock for at least that long, for code that calls `release` itself.
 
 ---
 
