@@ -278,7 +278,7 @@ describe('create-exis scaffolding', () => {
     expect(agents.includes('exisjs db seed')).toBe(true)
     expect(agents.includes('@exisjs/redis')).toBe(true)
     expect(agents.includes('@exisjs/mongo')).toBe(true)
-    expect(agents.includes('goes in \`onReady\`')).toBe(false)
+    expect(agents.includes('goes in `onReady`')).toBe(false)
     for (const paradigm of ['functional', 'oop']) {
       const server = templates.serverTemplate(paradigm, true)
       expect(server.includes('src/database/sync.ts')).toBe(true)
