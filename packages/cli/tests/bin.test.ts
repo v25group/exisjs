@@ -64,7 +64,7 @@ describe('exisjs binary', () => {
     const res = run(cwd, 'dev')
     expect(res.status).toBe(1)
     expect(res.stderr).toContain(
-      'npm install exisjs@0.10.0-alpha.1 @exisjs/cli@0.10.0-alpha.1 --save-exact'
+      'npm install -D @exisjs/cli@0.10.0-alpha.1 --save-exact'
     )
   })
 

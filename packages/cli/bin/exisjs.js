@@ -28,7 +28,7 @@ if (runtimePkg) {
     '\n  This project has exisjs but not @exisjs/cli, so the exisjs command ' +
       'installed globally would run a second copy of the framework.\n' +
       '  Install the CLI in the project:\n\n' +
-      `    npm install exisjs@${version} @exisjs/cli@${version} --save-exact\n`
+      `    npm install -D @exisjs/cli@${version} --save-exact\n`
   )
   process.exit(1)
 }

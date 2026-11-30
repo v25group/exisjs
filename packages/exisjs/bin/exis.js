@@ -76,7 +76,9 @@ try {
     `\n  \`exisjs ${command ?? ''}\` is in the @exisjs/cli package, which is not installed.\n` +
       '  Install it as a development dependency:\n\n' +
       // The CLI pins exisjs exactly; a bare install takes `latest`, which may not match
-      `    npm install exisjs@${version} @exisjs/cli@${version} --save-exact\n\n` +
+      // exisjs is already installed at this version, so the CLI alone, as a
+      // dev dependency (a combined install would put it in dependencies)
+      `    npm install -D @exisjs/cli@${version} --save-exact\n\n` +
       '  (`exisjs start` needs only exisjs, so production installs can leave it out.)\n'
   )
   process.exit(1)
