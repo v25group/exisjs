@@ -52,7 +52,9 @@ const results = []
 function record(group, name, status, detail = '') {
   results.push({ group, name, status, detail })
   const tag = status.padEnd(13)
-  console.log(`  [${tag}] ${group} / ${name}${detail ? ` - ${firstLine(detail)}` : ''}`)
+  console.log(
+    `  [${tag}] ${group} / ${name}${detail ? ` - ${firstLine(detail)}` : ''}`
+  )
   if (status === 'FAIL' && detail.includes('\n')) {
     console.log(
       detail
@@ -271,7 +273,9 @@ async function waitUntil(cond, timeoutMs, what, server) {
   while (Date.now() < deadline) {
     if (await cond()) return
     if (server?.exited) {
-      throw new Error(`process exited while waiting for ${what}\n${tail(server.output)}`)
+      throw new Error(
+        `process exited while waiting for ${what}\n${tail(server.output)}`
+      )
     }
     await sleep(200)
   }
@@ -290,7 +294,10 @@ async function get(base, route, init) {
   try {
     const parsed = JSON.parse(text)
     // transformResponse wraps successful bodies as { success, data }
-    body = parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed
+    body =
+      parsed && typeof parsed === 'object' && 'data' in parsed
+        ? parsed.data
+        : parsed
   } catch {
     body = text
   }
@@ -362,8 +369,17 @@ function rewritePackageJson(dir, tarballs, { dropLint = true } = {}) {
 
 // A workspace copy has no node_modules of its own: use the workspace CLI
 const exisBin = (dir) => {
-  const own = path.join(dir, 'node_modules', '@exisjs', 'cli', 'bin', 'exisjs.js')
-  return fs.existsSync(own) ? own : path.join(ROOT, 'packages', 'cli', 'bin', 'exisjs.js')
+  const own = path.join(
+    dir,
+    'node_modules',
+    '@exisjs',
+    'cli',
+    'bin',
+    'exisjs.js'
+  )
+  return fs.existsSync(own)
+    ? own
+    : path.join(ROOT, 'packages', 'cli', 'bin', 'exisjs.js')
 }
 const tscBin = (dir) =>
   path.join(dir, 'node_modules', 'typescript', 'bin', 'tsc')
@@ -377,8 +393,14 @@ async function verifyProject(dir, env = {}) {
       run(NODE, [tscBin(dir), '--noEmit', '-p', '.'], { cwd: dir, env: e })
     )
   }
-  await mustRun('tests', run(NODE, [exisBin(dir), 'test'], { cwd: dir, env: e }))
-  await mustRun('build', run(NODE, [exisBin(dir), 'build'], { cwd: dir, env: e }))
+  await mustRun(
+    'tests',
+    run(NODE, [exisBin(dir), 'test'], { cwd: dir, env: e })
+  )
+  await mustRun(
+    'build',
+    run(NODE, [exisBin(dir), 'build'], { cwd: dir, env: e })
+  )
   assert(
     fs.existsSync(path.join(dir, '.exis', 'server', 'main.js')),
     'build did not write .exis/server/main.js'
@@ -386,7 +408,12 @@ async function verifyProject(dir, env = {}) {
 }
 
 function installedVersion(dir, name) {
-  const file = path.join(dir, 'node_modules', ...name.split('/'), 'package.json')
+  const file = path.join(
+    dir,
+    'node_modules',
+    ...name.split('/'),
+    'package.json'
+  )
   return JSON.parse(fs.readFileSync(file, 'utf8')).version
 }
 
@@ -399,7 +426,12 @@ function cleanup() {
   for (const child of children) killTree(child)
   for (const dir of [...workspaceCopies, tmpRoot]) {
     try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 300,
+      })
     } catch {
       // a locked folder in the temp dir is harmless
     }
@@ -432,15 +464,29 @@ async function buildAndPack() {
         'npm pack',
         npm(['pack', '--json', '--pack-destination', dest], { cwd: dir })
       )
-      const [entry] = JSON.parse(res.out.slice(res.out.search(/^\[/m)))
-      const file = path.join(dest, entry.filename.replace(/^@/, '').replace('/', '-'))
-      assert(fs.existsSync(file), `tarball ${entry.filename} not found in ${dest}`)
+      // npm prints a list (`[{...}]`) or, in newer versions and in some
+      // folders, an object keyed by package name (`{"exisjs": {...}}`)
+      const parsed = JSON.parse(res.out.slice(res.out.search(/^[[{]/m)))
+      const entry = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0]
+      const file = path.join(
+        dest,
+        entry.filename.replace(/^@/, '').replace('/', '-')
+      )
+      assert(
+        fs.existsSync(file),
+        `tarball ${entry.filename} not found in ${dest}`
+      )
       const pkg = JSON.parse(
         fs.readFileSync(path.join(dir, 'package.json'), 'utf8')
       )
-      assert(pkg.version === VERSION, `${pkg.name} is ${pkg.version}, root is ${VERSION}`)
       assert(
-        entry.files.some((f) => f.path.startsWith('dist/') || f.path.startsWith('bin/')),
+        pkg.version === VERSION,
+        `${pkg.name} is ${pkg.version}, root is ${VERSION}`
+      )
+      assert(
+        entry.files.some(
+          (f) => f.path.startsWith('dist/') || f.path.startsWith('bin/')
+        ),
         `${entry.filename} has no dist/ or bin/ files`
       )
       tarballs[name] = file
@@ -467,7 +513,9 @@ async function exampleFromTarballs(name, env) {
     return `exisjs ${VERSION}`
   })
   if (!installed) return null
-  const ok = await check(G, 'type-check, test, build', () => verifyProject(dir, env))
+  const ok = await check(G, 'type-check, test, build', () =>
+    verifyProject(dir, env)
+  )
   return ok ? dir : null
 }
 
@@ -498,8 +546,13 @@ async function scaffoldProject(paradigm) {
         { cwd: parent, timeout: 5 * MINUTE }
       )
     )
-    assert(fs.existsSync(path.join(dir, 'package.json')), 'no package.json generated')
-    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+    assert(
+      fs.existsSync(path.join(dir, 'package.json')),
+      'no package.json generated'
+    )
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(dir, 'package.json'), 'utf8')
+    )
     const want = `^${VERSION}`
     assert(
       pkg.dependencies.exisjs === want,
@@ -513,15 +566,28 @@ async function scaffoldProject(paradigm) {
     return `exisjs ${want}`
   })
   if (!scaffolded) return
-  await check(G, 'install packed tarballs, type-check, test, build', async () => {
-    rewritePackageJson(dir, tarballs, { dropLint: false })
-    await install(dir)
-    await verifyProject(dir)
-    const eslint = path.join(dir, 'node_modules', 'eslint', 'bin', 'eslint.js')
-    if (fs.existsSync(eslint)) {
-      await mustRun('lint', run(NODE, [eslint, '.'], { cwd: dir, env: cleanEnv() }))
+  await check(
+    G,
+    'install packed tarballs, type-check, test, build',
+    async () => {
+      rewritePackageJson(dir, tarballs, { dropLint: false })
+      await install(dir)
+      await verifyProject(dir)
+      const eslint = path.join(
+        dir,
+        'node_modules',
+        'eslint',
+        'bin',
+        'eslint.js'
+      )
+      if (fs.existsSync(eslint)) {
+        await mustRun(
+          'lint',
+          run(NODE, [eslint, '.'], { cwd: dir, env: cleanEnv() })
+        )
+      }
     }
-  })
+  )
 }
 
 // ─── upgrade from the previous published version ────────────────────────────
@@ -539,7 +605,9 @@ async function previousVersion() {
   })
   assert(res.code === 0, `npm view exisjs failed\n${tail(res.out)}`)
   const versions = JSON.parse(res.out.slice(res.out.search(/[[]/)))
-  const stable = versions.filter((v) => !v.includes('-') && compare(v, VERSION) < 0)
+  const stable = versions.filter(
+    (v) => !v.includes('-') && compare(v, VERSION) < 0
+  )
   assert(stable.length > 0, 'no published version below ' + VERSION)
   return stable.sort(compare).at(-1)
 }
@@ -547,10 +615,15 @@ async function previousVersion() {
 async function upgradeTests() {
   const G = 'upgrade'
   let prev
-  const found = await check(G, 'find the previous published version', async () => {
-    prev = await previousVersion()
-    return `${prev} -> ${VERSION}`
-  }, 3 * MINUTE)
+  const found = await check(
+    G,
+    'find the previous published version',
+    async () => {
+      prev = await previousVersion()
+      return `${prev} -> ${VERSION}`
+    },
+    3 * MINUTE
+  )
   if (!found) return
 
   async function oldProject(label) {
@@ -558,27 +631,46 @@ async function upgradeTests() {
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: `upgrade-${label}`, private: true, type: 'module' })
+      JSON.stringify({
+        name: `upgrade-${label}`,
+        private: true,
+        type: 'module',
+      })
     )
-    await install(dir, [`exisjs@${prev}`, `@exisjs/cli@${prev}`, '--save-exact'])
-    assert(installedVersion(dir, 'exisjs') === prev, 'previous exisjs not installed')
+    await install(dir, [
+      `exisjs@${prev}`,
+      `@exisjs/cli@${prev}`,
+      '--save-exact',
+    ])
+    assert(
+      installedVersion(dir, 'exisjs') === prev,
+      'previous exisjs not installed'
+    )
     return dir
   }
 
   const single = path.join(tmpRoot, 'upgrade', 'single')
-  await check(G, `single command: install exisjs + @exisjs/cli (B70)`, async () => {
-    const dir = await oldProject('single')
-    // The documented `npm install exisjs@<new> @exisjs/cli@<new> --save-exact`,
-    // with the registry versions replaced by the packed tarballs
-    await install(dir, [fileSpec(tarballs.exisjs), fileSpec(tarballs.cli), '--save-exact'])
-    for (const name of ['exisjs', '@exisjs/cli']) {
-      assert(
-        installedVersion(dir, name) === VERSION,
-        `${name} is ${installedVersion(dir, name)}, expected ${VERSION}`
-      )
+  await check(
+    G,
+    `single command: install exisjs + @exisjs/cli (B70)`,
+    async () => {
+      const dir = await oldProject('single')
+      // The documented `npm install exisjs@<new> @exisjs/cli@<new> --save-exact`,
+      // with the registry versions replaced by the packed tarballs
+      await install(dir, [
+        fileSpec(tarballs.exisjs),
+        fileSpec(tarballs.cli),
+        '--save-exact',
+      ])
+      for (const name of ['exisjs', '@exisjs/cli']) {
+        assert(
+          installedVersion(dir, name) === VERSION,
+          `${name} is ${installedVersion(dir, name)}, expected ${VERSION}`
+        )
+      }
+      return `${prev} -> ${VERSION} in one command`
     }
-    return `${prev} -> ${VERSION} in one command`
-  })
+  )
   void single
 
   // Recorded for the release notes, never a failure
@@ -605,7 +697,10 @@ const CONFIG_HEALTH = 'healthcheck: { enabled: true }'
 function patchApp(dir) {
   const config = path.join(dir, 'exis.config.ts')
   const text = fs.readFileSync(config, 'utf8')
-  assert(text.includes(CONFIG_HEALTH), `exis.config.ts has no "${CONFIG_HEALTH}" to patch`)
+  assert(
+    text.includes(CONFIG_HEALTH),
+    `exis.config.ts has no "${CONFIG_HEALTH}" to patch`
+  )
   fs.writeFileSync(
     config,
     text.replace(CONFIG_HEALTH, 'healthcheck: { enabled: true, drainMs: 2000 }')
@@ -635,7 +730,12 @@ export default controller({
 function startBuilt(dir, { cwd, port, env }) {
   return startServer(NODE, [path.join(dir, '.exis', 'server', 'main.js')], {
     cwd,
-    env: cleanEnv({ NODE_ENV: 'production', PORT: String(port), JWT_SECRET, ...env }),
+    env: cleanEnv({
+      NODE_ENV: 'production',
+      PORT: String(port),
+      JWT_SECRET,
+      ...env,
+    }),
   })
 }
 
@@ -657,65 +757,105 @@ async function builtServerScenarios(dir, label) {
   await check(G, 'build the patched app', async () => {
     await mustRun(
       'build',
-      run(NODE, [exisBin(dir), 'build'], { cwd: dir, env: cleanEnv({ JWT_SECRET }) })
+      run(NODE, [exisBin(dir), 'build'], {
+        cwd: dir,
+        env: cleanEnv({ JWT_SECRET }),
+      })
     )
   })
 
-  await check(G, '/_health and /_ready answer 200', () =>
-    withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
-      for (const route of ['/_health', '/_ready']) {
-        const res = await get(base, route)
-        assert(res.status === 200, `${route} answered ${res.status}: ${res.text}`)
-      }
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    '/_health and /_ready answer 200',
+    () =>
+      withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
+        for (const route of ['/_health', '/_ready']) {
+          const res = await get(base, route)
+          assert(
+            res.status === 200,
+            `${route} answered ${res.status}: ${res.text}`
+          )
+        }
+      }),
+    2 * MINUTE
+  )
 
-  await check(G, 'routes answer (/, /health, /missing)', () =>
-    withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
-      for (const [route, status] of [['/', 200], ['/health', 200], ['/missing', 404]]) {
-        const res = await get(base, route)
-        assert(res.status === status, `GET ${route}: expected ${status}, got ${res.status}`)
-      }
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    'routes answer (/, /health, /missing)',
+    () =>
+      withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
+        for (const [route, status] of [
+          ['/', 200],
+          ['/health', 200],
+          ['/missing', 404],
+        ]) {
+          const res = await get(base, route)
+          assert(
+            res.status === status,
+            `GET ${route}: expected ${status}, got ${res.status}`
+          )
+        }
+      }),
+    2 * MINUTE
+  )
 
-  await check(G, 'control: .env is read when the variable is unset', () =>
-    withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
-      const { body } = await get(base, '/rehearsal')
-      assert(body.key === 'from-file', `REHEARSAL_KEY is ${JSON.stringify(body.key)}, expected "from-file"`)
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    'control: .env is read when the variable is unset',
+    () =>
+      withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
+        const { body } = await get(base, '/rehearsal')
+        assert(
+          body.key === 'from-file',
+          `REHEARSAL_KEY is ${JSON.stringify(body.key)}, expected "from-file"`
+        )
+      }),
+    2 * MINUTE
+  )
 
-  await check(G, 'B68: empty env var is not replaced by .env', () =>
-    withBuilt(dir, { cwd: dir, env: { REHEARSAL_KEY: '' } }, async (base) => {
-      const { body } = await get(base, '/rehearsal')
-      assert(
-        body.key === '',
-        `REHEARSAL_KEY=  (empty) became ${JSON.stringify(body.key)}, expected ""`
-      )
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    'B68: empty env var is not replaced by .env',
+    () =>
+      withBuilt(dir, { cwd: dir, env: { REHEARSAL_KEY: '' } }, async (base) => {
+        const { body } = await get(base, '/rehearsal')
+        assert(
+          body.key === '',
+          `REHEARSAL_KEY=  (empty) became ${JSON.stringify(body.key)}, expected ""`
+        )
+      }),
+    2 * MINUTE
+  )
 
-  await check(G, 'B69: production does not load .env.development', () =>
-    withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
-      const { body } = await get(base, '/rehearsal')
-      assert(
-        body.dev === null,
-        `REHEARSAL_DEV is ${JSON.stringify(body.dev)} in production, expected unset`
-      )
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    'B69: production does not load .env.development',
+    () =>
+      withBuilt(dir, { cwd: dir, env: {} }, async (base) => {
+        const { body } = await get(base, '/rehearsal')
+        assert(
+          body.dev === null,
+          `REHEARSAL_DEV is ${JSON.stringify(body.dev)} in production, expected unset`
+        )
+      }),
+    2 * MINUTE
+  )
 
-  await check(G, 'starts from another working directory', () =>
-    withBuilt(dir, { cwd: path.dirname(dir), env: {} }, async (base) => {
-      for (const route of ['/_health', '/_ready', '/', '/health']) {
-        const res = await get(base, route)
-        assert(res.status === 200, `GET ${route} answered ${res.status}`)
-      }
-      const { body } = await get(base, '/rehearsal')
-      return `.env from the app folder: REHEARSAL_KEY=${JSON.stringify(body.key)}`
-    })
-  , 2 * MINUTE)
+  await check(
+    G,
+    'starts from another working directory',
+    () =>
+      withBuilt(dir, { cwd: path.dirname(dir), env: {} }, async (base) => {
+        for (const route of ['/_health', '/_ready', '/', '/health']) {
+          const res = await get(base, route)
+          assert(res.status === 200, `GET ${route} answered ${res.status}`)
+        }
+        const { body } = await get(base, '/rehearsal')
+        return `.env from the app folder: REHEARSAL_KEY=${JSON.stringify(body.key)}`
+      }),
+    2 * MINUTE
+  )
 }
 
 async function devServerScenario(dir, label) {
@@ -735,22 +875,36 @@ async function devServerScenario(dir, label) {
 
   try {
     let started = false
-    await check(G, 'banner and the app startup logs appear', async () => {
-      await waitUntil(() => /ready in/.test(out()), 90_000, 'the banner ("ready in")', server)
-      started = true
-      const text = out()
-      const app = text.indexOf('Application started')
-      const banner = text.search(/EXIS v[\d.]+\s+ready in/)
-      assert(app !== -1, 'the app\'s startup log "Application started" never appeared')
-      assert(banner !== -1, 'banner "EXIS v<version> ready in" not found')
-      assert(
-        bannerPort(text) === port,
-        `banner shows port ${bannerPort(text)}, expected ${port}`
-      )
-      const order = app < banner ? 'app logs, then banner' : 'banner, then app logs'
-      info(G, 'observed output order', order)
-      return order
-    }, 2 * MINUTE)
+    await check(
+      G,
+      'banner and the app startup logs appear',
+      async () => {
+        await waitUntil(
+          () => /ready in/.test(out()),
+          90_000,
+          'the banner ("ready in")',
+          server
+        )
+        started = true
+        const text = out()
+        const app = text.indexOf('Application started')
+        const banner = text.search(/EXIS v[\d.]+\s+ready in/)
+        assert(
+          app !== -1,
+          'the app\'s startup log "Application started" never appeared'
+        )
+        assert(banner !== -1, 'banner "EXIS v<version> ready in" not found')
+        assert(
+          bannerPort(text) === port,
+          `banner shows port ${bannerPort(text)}, expected ${port}`
+        )
+        const order =
+          app < banner ? 'app logs, then banner' : 'banner, then app logs'
+        info(G, 'observed output order', order)
+        return order
+      },
+      2 * MINUTE
+    )
     if (!started) return
 
     await check(G, 'serves /health before the reload', async () => {
@@ -761,63 +915,90 @@ async function devServerScenario(dir, label) {
     await sleep(500) // let the request log line of the check above land
     const mark = server.output.length
     let reloaded = false
-    await check(G, 'a route edit reloads ("reloading:" then "restarted in")', async () => {
-      const file = path.join(dir, 'src', 'http', 'route.ts')
-      fs.appendFileSync(file, `\n// rehearsal edit ${Date.now()}\n`)
-      await waitUntil(
-        () => /restarted in/.test(strip(server.output.slice(mark))),
-        60_000,
-        '"restarted in" after the edit',
-        server
-      )
-      reloaded = true
-      const after = strip(server.output.slice(mark))
-      assert(/reloading:/.test(after), 'no "reloading:" line after the edit')
-      assert(
-        after.indexOf('reloading:') < after.indexOf('restarted in'),
-        '"restarted in" came before "reloading:"'
-      )
-    }, 2 * MINUTE)
+    await check(
+      G,
+      'a route edit reloads ("reloading:" then "restarted in")',
+      async () => {
+        const file = path.join(dir, 'src', 'http', 'route.ts')
+        fs.appendFileSync(file, `\n// rehearsal edit ${Date.now()}\n`)
+        await waitUntil(
+          () => /restarted in/.test(strip(server.output.slice(mark))),
+          60_000,
+          '"restarted in" after the edit',
+          server
+        )
+        reloaded = true
+        const after = strip(server.output.slice(mark))
+        assert(/reloading:/.test(after), 'no "reloading:" line after the edit')
+        assert(
+          after.indexOf('reloading:') < after.indexOf('restarted in'),
+          '"restarted in" came before "reloading:"'
+        )
+      },
+      2 * MINUTE
+    )
     if (!reloaded) return
 
     // The drain would hold the old listener for 2 s: give it room to show up
     await sleep(3500)
     const after = strip(server.output.slice(mark))
-    const lines = after.split('\n').map((l) => l.trim()).filter(Boolean)
+    const lines = after
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
     // App-owned log lines are not the dev server's output
-    const own = /\[debug\]|System heartbeat|Application started|Mounted cron|Application shutting down/
+    const own =
+      /\[debug\]|System heartbeat|Application started|Mounted cron|Application shutting down/
     const devLines = lines.filter((l) => !own.test(l))
     info(G, 'output after the edit', devLines.join(' | ') || '(none)')
 
-    await check(G, 'B71: no "Not ready; closing the listener" drain on reload', async () => {
-      assert(
-        !/Not ready; closing the listener/.test(after),
-        'reload printed "Not ready; closing the listener" although the server was only restarting'
-      )
-    })
+    await check(
+      G,
+      'B71: no "Not ready; closing the listener" drain on reload',
+      async () => {
+        assert(
+          !/Not ready; closing the listener/.test(after),
+          'reload printed "Not ready; closing the listener" although the server was only restarting'
+        )
+      }
+    )
 
-    await check(G, 'B71: reload prints only "reloading:" and "restarted in"', async () => {
-      const extra = devLines.filter((l) => !/reloading:|restarted in/.test(l))
-      assert(extra.length === 0, `extra output on reload:\n${extra.join('\n')}`)
-    })
+    await check(
+      G,
+      'B71: reload prints only "reloading:" and "restarted in"',
+      async () => {
+        const extra = devLines.filter((l) => !/reloading:|restarted in/.test(l))
+        assert(
+          extra.length === 0,
+          `extra output on reload:\n${extra.join('\n')}`
+        )
+      }
+    )
 
-    await check(G, 'port is unchanged and the app answers after the reload', async () => {
-      const ports = [...after.matchAll(/Local:\s+http:\/\/[^:\s]+:(\d+)/g)].map((m) =>
-        Number(m[1])
-      )
-      assert(ports.every((p) => p === port), `banner port changed: ${ports.join(', ')}`)
-      await waitUntil(
-        async () => {
-          try {
-            return (await get(base, '/health')).status === 200
-          } catch {
-            return false
-          }
-        },
-        15_000,
-        `/health on the same port ${port}`
-      )
-    })
+    await check(
+      G,
+      'port is unchanged and the app answers after the reload',
+      async () => {
+        const ports = [
+          ...after.matchAll(/Local:\s+http:\/\/[^:\s]+:(\d+)/g),
+        ].map((m) => Number(m[1]))
+        assert(
+          ports.every((p) => p === port),
+          `banner port changed: ${ports.join(', ')}`
+        )
+        await waitUntil(
+          async () => {
+            try {
+              return (await get(base, '/health')).status === 200
+            } catch {
+              return false
+            }
+          },
+          15_000,
+          `/health on the same port ${port}`
+        )
+      }
+    )
   } finally {
     await server.stop()
   }
@@ -827,7 +1008,8 @@ async function devServerScenario(dir, label) {
 
 async function main() {
   console.log(`\nRelease rehearsal for ${VERSION} (temp: ${tmpRoot})`)
-  if (!NPM_CLI) console.log('  note: npm-cli.js not found, using the npm on PATH')
+  if (!NPM_CLI)
+    console.log('  note: npm-cli.js not found, using the npm on PATH')
 
   console.log('\nBuild and pack')
   if (!(await buildAndPack())) return
@@ -855,7 +1037,9 @@ async function main() {
       workspaceCopies.push(appDir)
       copyExample('01-my-app', appDir)
     } else {
-      console.log('\nScenarios skipped: the 01-my-app install or build failed above')
+      console.log(
+        '\nScenarios skipped: the 01-my-app install or build failed above'
+      )
       return
     }
   }
@@ -888,11 +1072,16 @@ const mark = {
   'SKIPPED-LOCAL': 'SKIPPED-LOCAL',
   INFO: 'INFO',
 }
-const width = Math.max(...results.map((r) => `${r.group} / ${r.name}`.length), 10)
+const width = Math.max(
+  ...results.map((r) => `${r.group} / ${r.name}`.length),
+  10
+)
 console.log('\nRelease rehearsal summary')
 console.log('-'.repeat(width + 20))
 for (const r of results) {
-  console.log(`${mark[r.status].padEnd(14)}${`${r.group} / ${r.name}`.padEnd(width)}  ${firstLine(r.detail)}`)
+  console.log(
+    `${mark[r.status].padEnd(14)}${`${r.group} / ${r.name}`.padEnd(width)}  ${firstLine(r.detail)}`
+  )
 }
 const count = (s) => results.filter((r) => r.status === s).length
 const skipped = count('SKIPPED-LOCAL')
