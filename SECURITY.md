@@ -11,7 +11,7 @@ Security fixes are released for the latest minor version. Before 1.0, upgrade to
 | 0.9.x   | :white_check_mark: |
 | < 0.9   | :x:                |
 
-This covers the packages published from this repository: `exisjs`, `create-exisjs` and `@exisjs/fetch`.
+This covers the packages published from this repository: `exisjs`, `create-exisjs`, `@exisjs/fetch` and `@exisjs/redis`.
 
 ## Reporting a Vulnerability
 

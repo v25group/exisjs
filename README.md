@@ -154,6 +154,7 @@ my-api/
 | :--- | :--- |
 | [`exisjs`](./packages/exisjs) | Core framework, HTTP pipeline, router, DI container, and Swagger documentation |
 | [`@exisjs/fetch`](./packages/fetch) | Lightweight type-safe HTTP client for frontend and microservice consumption |
+| [`@exisjs/redis`](./packages/redis) | Redis stores so rate limits, idempotency keys, cron locks and `@Cacheable` results are shared across instances |
 | [`create-exisjs`](./packages/create) | CLI generator for scaffolding starter projects |
 
 ---

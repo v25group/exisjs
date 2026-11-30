@@ -139,6 +139,8 @@ const redisStore: RateLimitStore = {
 export const loginLimiter = rateLimit({ max: 10, windowMs: 15 * 60_000, store: redisStore })
 ```
 
+`@exisjs/redis` ships this store ready-made, as one atomic script; see [Shared stores with Redis](/docs/redis#rate-limits).
+
 If the store fails, requests are let through and a warning is logged, so a cache outage does not take the API down.
 
 ### Rate Limit Response Headers
@@ -265,6 +267,8 @@ const redisIdempotency: IdempotencyStore = {
   },
 }
 ```
+
+`RedisIdempotencyStore` from `@exisjs/redis` implements all four methods; see [Shared stores with Redis](/docs/redis#idempotency-keys).
 
 A store without `claim` still works as before, but logs one warning: two copies of a request on two instances can then both run.
 
