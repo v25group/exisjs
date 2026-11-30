@@ -1,8 +1,8 @@
 ---
-title: "Deploying with Docker"
-description: "Build an ExisJS app into a small production image, keep secrets out of the build, run the server as one process that shuts down gracefully, and wire up health checks."
-nextUrl: "/docs/exisjs-mcp"
-nextTitle: "AI Integration (MCP)"
+title: 'Deploying with Docker'
+description: 'Build an ExisJS app into a small production image, keep secrets out of the build, run the server as one process that shuts down gracefully, and wire up health checks.'
+nextUrl: '/docs/scaling'
+nextTitle: 'Running more than one instance'
 ---
 
 # Deploying with Docker
@@ -106,6 +106,8 @@ On `docker stop`:
 Docker waits 10 seconds by default before it kills the container. The default drain (2 seconds) plus requests (up to 5) fits inside that. A longer `drainMs` helps where a load balancer polls `/_ready` (Kubernetes, an AWS target group): raise the stop period with it, with `docker stop -t 30` / `stop_grace_period: 30s` in Compose, or `terminationGracePeriodSeconds` in Kubernetes. Traefik on Docker Swarm (Dokploy) stops routing to a container as soon as it starts stopping, so the default is enough there.
 
 With `cluster: { workers }` set, that process is the cluster primary and forks the workers itself.
+
+Running several instances or cluster workers? Read [Running more than one instance](/docs/scaling) first: rate limits, idempotency, cron jobs and caches need a shared store, and database pools add up.
 
 ---
 
@@ -228,7 +230,7 @@ A checklist of what a real deployment needed, beyond the Dockerfile.
 
 **Dokploy (Docker Swarm with Traefik)**
 
-- Build Type *Dockerfile*. Leave Build Stage empty, so the last stage (the small runtime image) is used.
+- Build Type _Dockerfile_. Leave Build Stage empty, so the last stage (the small runtime image) is used.
 - Set the domain's container port to the app's `PORT`.
 - Don't set `NODE_ENV` in the environment: the image sets it.
 
@@ -271,11 +273,11 @@ A checklist of what a real deployment needed, beyond the Dockerfile.
 
 Measured with an app created by `npm create exisjs`, on `node:24-slim`:
 
-| | Before 0.10 | 0.10 |
-| :--- | ---: | ---: |
-| Production `node_modules` | 45 MB | 8 MB |
-| Build tooling in it (`typescript`, `esbuild`, `tsx`, the CLI) | 34 MB | none |
-| Image | 274 MB | 237 MB |
-| Node processes in the container | 2 | 1 |
+|                                                               | Before 0.10 |   0.10 |
+| :------------------------------------------------------------ | ----------: | -----: |
+| Production `node_modules`                                     |       45 MB |   8 MB |
+| Build tooling in it (`typescript`, `esbuild`, `tsx`, the CLI) |       34 MB |   none |
+| Image                                                         |      274 MB | 237 MB |
+| Node processes in the container                               |           2 |      1 |
 
 Most of the remaining image is the `node:24-slim` base. The production install is checked in CI on every change, against a size budget that fails if build tooling returns.

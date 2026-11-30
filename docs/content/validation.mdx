@@ -1,8 +1,8 @@
 ---
-title: "Validation and Schemas"
-description: "Declare, validate, and sanitize request payloads, query strings, parameters, and environment variables using the native tex schema builder."
-nextUrl: "/docs/errors"
-nextTitle: "Error Handling"
+title: 'Validation and Schemas'
+description: 'Declare, validate, and sanitize request payloads, query strings, parameters, and environment variables using the native tex schema builder.'
+nextUrl: '/docs/errors'
+nextTitle: 'Error Handling'
 ---
 
 # Validation and Schemas
@@ -43,31 +43,31 @@ If validation fails, `.parse()` throws a `ValidatorError` containing field-level
 
 ExisJS provides type-safe primitives that accept modifier options and configuration objects.
 
-| Primitive | Signature | Description |
-| :--- | :--- | :--- |
-| `tex.string()` | `tex.string(options?)` | Validates strings. Supports `{ min, max, length, pattern, trim, toLowerCase, toUpperCase, collapseWhitespace, escapeHtml, stripHtml, slugify, mask, preventSql, preventTraversal, coerce, default }`. `pattern` is a `RegExp` checked after trimming and case changes. |
-| `tex.number()` | `tex.number(options?)` | Validates finite numbers. Supports `{ int, min, max, coerce, default }`; `int: true` accepts whole numbers only. |
-| `tex.boolean()` | `tex.boolean(options?)` | Validates booleans. Supports `{ coerce, default }`. Coerces `"true"`, `"false"`, `"1"`, `"0"` (any case, surrounding spaces ignored) and `1` / `0`. |
-| `tex.email()` | `tex.email(options?)` | Validates RFC-compliant email formatting. Supports `{ trim, toLowerCase, mask, default }`. |
-| `tex.url()` | `tex.url(options?)` | Validates absolute URLs. Only `http` and `https` unless `{ protocols: ['https'] }` says otherwise, so `javascript:` links are rejected. Supports `{ trim, min, max, pattern, default }`. |
-| `tex.uuid()` | `tex.uuid(options?)` | Validates UUID strings. Supports `{ version: 1 \| 4, default }`. |
-| `tex.cuid()` | `tex.cuid(options?)` | Validates CUID identifiers. Supports `{ default }`. |
-| `tex.objectId()` | `tex.objectId(options?)` | Validates a MongoDB ObjectId: a 24-character hex string. The value stays a string; convert it where you use the driver. |
-| `tex.password()` | `tex.password(options?)` | Validates password complexity. Supports `{ min, max, requireNumbers, requireSymbols, requireUppercase, requireLowercase }`. |
-| `tex.creditCard()` | `tex.creditCard(options?)` | Validates credit card numbers using the Luhn algorithm. Supports `{ mask: true }`. |
-| `tex.date()` | `tex.date(options?)` | Validates a `Date`, a date string or a timestamp, with `{ coerce, minDate, maxDate, default }`. An unparsable value is rejected, and the parsed value is always a `Date` (`coerce` is accepted but no longer needed). |
-| `tex.array()` | `tex.array(schema, options?)` | Validates arrays of items. Accepts primitive schemas, `tex.object(...)`, or shorthand `{ ... }`. Supports `{ min, max, dedupe, coerce, default }`. |
-| `tex.enum()` | `tex.enum(values, options?)` | Validates against an allowed list of string literals. Supports `{ default }`. |
-| `tex.literal()` | `tex.literal(value, options?)` | Validates against an exact primitive value (`string \| number \| boolean`). |
-| `tex.union()` | `tex.union(schemas, options?)` | Validates against any matching schema in the provided tuple. |
-| `tex.discriminatedUnion()` | `tex.discriminatedUnion(tag, variants)` | Validates polymorphic object variants discriminated by a literal or enum key. |
-| `tex.record()` | `tex.record(valueSchema, options?)` | Validates dynamic key-value dictionaries (`Record<string, T>`). |
-| `tex.any()` | `tex.any(options?)` | Pass-through validator without schema constraints. |
-| `tex.file()` | `tex.file(options?)` | Validates multipart file uploads. Supports `{ maxSize, mimeTypes }`. |
-| `tex.object()` | `tex.object(shape, options?)` | Compiles an object schema. Supports `{ strict, optional, nullable, nullish }`: `strict: true` rejects unlisted keys; the others work as for fields when the object is nested. An unknown option throws. |
-| `tex.coerce.*` | `tex.coerce.number() \| boolean() \| date() \| string()` | Explicit coercion namespace for query strings, route parameters, and form inputs. |
-| `tex.pagination()` | `tex.pagination(options?)` | Predefined schema for `page`, `limit`, `sort`, and `order` query parameters. |
-| `tex.env()` | `tex.env(shape, options?)` | Environment variable schema parser with automatic type coercion from string values. |
+| Primitive                  | Signature                                                | Description                                                                                                                                                                                                                                                            |
+| :------------------------- | :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tex.string()`             | `tex.string(options?)`                                   | Validates strings. Supports `{ min, max, length, pattern, trim, toLowerCase, toUpperCase, collapseWhitespace, escapeHtml, stripHtml, slugify, mask, preventSql, preventTraversal, coerce, default }`. `pattern` is a `RegExp` checked after trimming and case changes. |
+| `tex.number()`             | `tex.number(options?)`                                   | Validates finite numbers. Supports `{ int, min, max, coerce, default }`; `int: true` accepts whole numbers only.                                                                                                                                                       |
+| `tex.boolean()`            | `tex.boolean(options?)`                                  | Validates booleans. Supports `{ coerce, default }`. Coerces `"true"`, `"false"`, `"1"`, `"0"` (any case, surrounding spaces ignored) and `1` / `0`.                                                                                                                    |
+| `tex.email()`              | `tex.email(options?)`                                    | Validates RFC-compliant email formatting. Supports `{ trim, toLowerCase, mask, default }`.                                                                                                                                                                             |
+| `tex.url()`                | `tex.url(options?)`                                      | Validates absolute URLs. Only `http` and `https` unless `{ protocols: ['https'] }` says otherwise, so `javascript:` links are rejected. Supports `{ trim, min, max, pattern, default }`.                                                                               |
+| `tex.uuid()`               | `tex.uuid(options?)`                                     | Validates UUID strings. Supports `{ version: 1 \| 4, default }`.                                                                                                                                                                                                       |
+| `tex.cuid()`               | `tex.cuid(options?)`                                     | Validates CUID identifiers. Supports `{ default }`.                                                                                                                                                                                                                    |
+| `tex.objectId()`           | `tex.objectId(options?)`                                 | Validates a MongoDB ObjectId: a 24-character hex string. The value stays a string; convert it where you use the driver.                                                                                                                                                |
+| `tex.password()`           | `tex.password(options?)`                                 | Validates password complexity. Supports `{ min, max, requireNumbers, requireSymbols, requireUppercase, requireLowercase }`.                                                                                                                                            |
+| `tex.creditCard()`         | `tex.creditCard(options?)`                               | Validates credit card numbers using the Luhn algorithm. Supports `{ mask: true }`.                                                                                                                                                                                     |
+| `tex.date()`               | `tex.date(options?)`                                     | Validates a `Date`, a date string or a timestamp, with `{ coerce, minDate, maxDate, default }`. An unparsable value is rejected, and the parsed value is always a `Date` (`coerce` is accepted but no longer needed).                                                  |
+| `tex.array()`              | `tex.array(schema, options?)`                            | Validates arrays of items. Accepts primitive schemas, `tex.object(...)`, or shorthand `{ ... }`. Supports `{ min, max, dedupe, coerce, default }`.                                                                                                                     |
+| `tex.enum()`               | `tex.enum(values, options?)`                             | Validates against an allowed list of string literals. Supports `{ default }`.                                                                                                                                                                                          |
+| `tex.literal()`            | `tex.literal(value, options?)`                           | Validates against an exact primitive value (`string \| number \| boolean`).                                                                                                                                                                                            |
+| `tex.union()`              | `tex.union(schemas, options?)`                           | Validates against any matching schema in the provided tuple.                                                                                                                                                                                                           |
+| `tex.discriminatedUnion()` | `tex.discriminatedUnion(tag, variants)`                  | Validates polymorphic object variants discriminated by a literal or enum key.                                                                                                                                                                                          |
+| `tex.record()`             | `tex.record(valueSchema, options?)`                      | Validates dynamic key-value dictionaries (`Record<string, T>`).                                                                                                                                                                                                        |
+| `tex.any()`                | `tex.any(options?)`                                      | Pass-through validator without schema constraints.                                                                                                                                                                                                                     |
+| `tex.file()`               | `tex.file(options?)`                                     | Validates multipart file uploads. Supports `{ maxSize, mimeTypes }`.                                                                                                                                                                                                   |
+| `tex.object()`             | `tex.object(shape, options?)`                            | Compiles an object schema. Supports `{ strict, optional, nullable, nullish }`: `strict: true` rejects unlisted keys; the others work as for fields when the object is nested. An unknown option throws.                                                                |
+| `tex.coerce.*`             | `tex.coerce.number() \| boolean() \| date() \| string()` | Explicit coercion namespace for query strings, route parameters, and form inputs.                                                                                                                                                                                      |
+| `tex.pagination()`         | `tex.pagination(options?)`                               | Predefined schema for `page`, `limit`, `sort`, and `order` query parameters.                                                                                                                                                                                           |
+| `tex.env()`                | `tex.env(shape, options?)`                               | Environment variable schema parser with automatic type coercion from string values.                                                                                                                                                                                    |
 
 ---
 
@@ -75,12 +75,12 @@ ExisJS provides type-safe primitives that accept modifier options and configurat
 
 All primitive builders accept modifier options directly in their configuration argument, or through chaining helper methods:
 
-| Modifier | Options Argument | Method Helper | Behavior |
-| :--- | :--- | :--- | :--- |
-| **Optional** | `{ optional: true }` | `.optional()` | Allows `undefined`. |
-| **Nullable** | `{ nullable: true }` | `.nullable()` | Allows `null`. |
-| **Nullish** | `{ nullish: true }` | `.nullish()` | Allows both `null` and `undefined`. |
-| **Default** | `{ default: value \| () => value }` | `.default(value)` | Used when the field is missing (or blank, for a form field). A client may omit the field, and after parsing it always has a value. Object and array defaults are copied, so parses never share them. |
+| Modifier     | Options Argument                    | Method Helper     | Behavior                                                                                                                                                                                             |
+| :----------- | :---------------------------------- | :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Optional** | `{ optional: true }`                | `.optional()`     | Allows `undefined`.                                                                                                                                                                                  |
+| **Nullable** | `{ nullable: true }`                | `.nullable()`     | Allows `null`.                                                                                                                                                                                       |
+| **Nullish**  | `{ nullish: true }`                 | `.nullish()`      | Allows both `null` and `undefined`.                                                                                                                                                                  |
+| **Default**  | `{ default: value \| () => value }` | `.default(value)` | Used when the field is missing (or blank, for a form field). A client may omit the field, and after parsing it always has a value. Object and array defaults are copied, so parses never share them. |
 
 ```typescript filename="example.ts"
 import { tex } from 'exisjs/validator'
@@ -96,10 +96,15 @@ const Schema = tex.object({
 
 Every method returns a new schema, so a field schema can be shared between objects: `Name.optional()` in one object does not make `Name` optional anywhere else. `parse()` never modifies the object it is given; it returns a new one.
 
+The modifiers mean the same for array items: `tex.array(tex.string().nullable())` accepts `["a", null]`, and `tex.array(tex.string().optional())` accepts an `undefined` item (a JSON body has none; JSON sends `null`).
+
 Nested object schemas take the same modifiers as methods: `.optional()`, `.nullable()` and `.nullish()`. A plain object literal is also a nested object:
 
 ```typescript filename="src/http/leads/schema.ts"
-const Address = tex.object({ city: tex.string(), pin: tex.string({ optional: true }) })
+const Address = tex.object({
+  city: tex.string(),
+  pin: tex.string({ optional: true }),
+})
 
 export const UpdateLead = tex.object({
   status: tex.enum(['new', 'won', 'lost']),
@@ -223,7 +228,10 @@ const EventFilterSchema = tex.object({
   tags: tex.array(tex.string(), { coerce: true, optional: true }),
 
   // Parses comma-separated numeric IDs (?ids=1,2,3 -> [1, 2, 3])
-  ids: tex.array(tex.number({ coerce: true }), { coerce: true, optional: true }),
+  ids: tex.array(tex.number({ coerce: true }), {
+    coerce: true,
+    optional: true,
+  }),
 })
 
 export default controller({
@@ -239,6 +247,7 @@ export default controller({
 ### Form and Multipart Data Coercion
 
 When working with `multipart/form-data`:
+
 - Single item payloads passed to array fields (e.g. `{ item: { sku: "A1" } }`) are coerced into single-element arrays `[{ sku: "A1" }]`.
 - JSON-encoded strings submitted within form fields (e.g. `items: "[{\"sku\":\"A1\"}]"`) are deserialized and validated against nested object/array schemas.
 
@@ -288,16 +297,12 @@ import { tex } from 'exisjs/validator'
 import { sanitize } from 'exisjs/sanitize'
 
 export const CreateArticleSchema = tex.object({
-  title: tex.string({ min: 5 }).sanitize(
-    sanitize.collapseWhitespace,
-    sanitize.stripHtml
-  ),
+  title: tex
+    .string({ min: 5 })
+    .sanitize(sanitize.collapseWhitespace, sanitize.stripHtml),
   slug: tex.string().sanitize(sanitize.slugify),
   content: tex.string().sanitize(sanitize.escapeHtml),
-  tags: tex.array(tex.string()).sanitize(
-    sanitize.dedupe,
-    sanitize.compact
-  ),
+  tags: tex.array(tex.string()).sanitize(sanitize.dedupe, sanitize.compact),
 })
 ```
 
@@ -317,28 +322,28 @@ export function sanitizeTitle(input: string): string {
 
 ### Available Sanitizers Reference
 
-| Category | Function | Description |
-| :--- | :--- | :--- |
-| **Security** | `sanitize.escapeHtml(val)` | Escapes HTML entities (`&`, `<`, `>`, `"`, `'`). |
-| **Security** | `sanitize.stripHtml(val)` | Removes tags, comments, and `<script>` / `<style>` elements with their content. |
-| **Security** | `sanitize.stripControlChars(val)` | Removes invisible control characters and bidirectional overrides. |
-| **Security** | `sanitize.preventSql(val)` | Rejects common SQL injection probes (the field fails validation). |
-| **Security** | `sanitize.preventTraversal(val)` | Rejects `..` path segments, also percent-encoded, and NUL bytes. |
-| **Masking** | `sanitize.maskEmail(val)` | Masks email local-parts (e.g. `us***@example.com`). |
-| **Masking** | `sanitize.maskString(val)` | Masks characters leaving only boundary characters visible. |
-| **Formatting** | `sanitize.trim(val)` | Trims leading and trailing whitespace. |
-| **Formatting** | `sanitize.toLowerCase(val)` | Converts string to lowercase. |
-| **Formatting** | `sanitize.toUpperCase(val)` | Converts string to uppercase. |
-| **Formatting** | `sanitize.collapseWhitespace(val)` | Replaces consecutive whitespace with a single space. |
-| **Formatting** | `sanitize.slugify(val)` | Converts string into URL-friendly slug format. |
-| **Formatting** | `sanitize.normalizeEmail(val)` | Trims and lowercases an email address. |
-| **Formatting** | `sanitize.truncate(length)(val)` | Truncates to `length` characters without splitting an emoji. |
-| **Numbers** | `sanitize.round(decimals)(val)`, `sanitize.clamp(min, max)(val)` | Rounds; limits to a range. |
-| **Arrays & Objects** | `sanitize.dedupe(array)` | Removes duplicate elements using a `Set`. |
-| **Arrays & Objects** | `sanitize.compact(array)` | Removes `null`, `undefined`, and empty string values. |
-| **Arrays & Objects** | `sanitize.trimElements(array)`, `sanitize.limitLength(n)(array)` | Trims string items; keeps the first `n` items. |
-| **Arrays & Objects** | `sanitize.pick(keys)(obj)`, `sanitize.omit(keys)(obj)` | Keeps or removes keys (`pick` ignores inherited keys). |
-| **Arrays & Objects** | `sanitize.deepTrim(value)` | Trims every string in a nested object or array. |
+| Category             | Function                                                         | Description                                                                     |
+| :------------------- | :--------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| **Security**         | `sanitize.escapeHtml(val)`                                       | Escapes HTML entities (`&`, `<`, `>`, `"`, `'`).                                |
+| **Security**         | `sanitize.stripHtml(val)`                                        | Removes tags, comments, and `<script>` / `<style>` elements with their content. |
+| **Security**         | `sanitize.stripControlChars(val)`                                | Removes invisible control characters and bidirectional overrides.               |
+| **Security**         | `sanitize.preventSql(val)`                                       | Rejects common SQL injection probes (the field fails validation).               |
+| **Security**         | `sanitize.preventTraversal(val)`                                 | Rejects `..` path segments, also percent-encoded, and NUL bytes.                |
+| **Masking**          | `sanitize.maskEmail(val)`                                        | Masks email local-parts (e.g. `us***@example.com`).                             |
+| **Masking**          | `sanitize.maskString(val)`                                       | Masks characters leaving only boundary characters visible.                      |
+| **Formatting**       | `sanitize.trim(val)`                                             | Trims leading and trailing whitespace.                                          |
+| **Formatting**       | `sanitize.toLowerCase(val)`                                      | Converts string to lowercase.                                                   |
+| **Formatting**       | `sanitize.toUpperCase(val)`                                      | Converts string to uppercase.                                                   |
+| **Formatting**       | `sanitize.collapseWhitespace(val)`                               | Replaces consecutive whitespace with a single space.                            |
+| **Formatting**       | `sanitize.slugify(val)`                                          | Converts string into URL-friendly slug format.                                  |
+| **Formatting**       | `sanitize.normalizeEmail(val)`                                   | Trims and lowercases an email address.                                          |
+| **Formatting**       | `sanitize.truncate(length)(val)`                                 | Truncates to `length` characters without splitting an emoji.                    |
+| **Numbers**          | `sanitize.round(decimals)(val)`, `sanitize.clamp(min, max)(val)` | Rounds; limits to a range.                                                      |
+| **Arrays & Objects** | `sanitize.dedupe(array)`                                         | Removes duplicate elements using a `Set`.                                       |
+| **Arrays & Objects** | `sanitize.compact(array)`                                        | Removes `null`, `undefined`, and empty string values.                           |
+| **Arrays & Objects** | `sanitize.trimElements(array)`, `sanitize.limitLength(n)(array)` | Trims string items; keeps the first `n` items.                                  |
+| **Arrays & Objects** | `sanitize.pick(keys)(obj)`, `sanitize.omit(keys)(obj)`           | Keeps or removes keys (`pick` ignores inherited keys).                          |
+| **Arrays & Objects** | `sanitize.deepTrim(value)`                                       | Trims every string in a nested object or array.                                 |
 
 Sanitizers run before the field's type check. One that throws, such as `preventSql`, fails that field with a `400` (code `SANITIZATION_FAILED`) instead of crashing the request.
 
@@ -352,18 +357,20 @@ Add synchronous validation checks with `.refine()` or asynchronous database/serv
 import { tex } from 'exisjs/validator'
 import { UserService } from '../../services/user.service'
 
-export const RegisterSchema = tex.object({
-  email: tex.email().refineAsync(async (email) => {
-    const existing = await UserService.findByEmail(email)
-    return !existing // Returns false if email already exists
-  }, 'Email address is already in use'),
+export const RegisterSchema = tex
+  .object({
+    email: tex.email().refineAsync(async (email) => {
+      const existing = await UserService.findByEmail(email)
+      return !existing // Returns false if email already exists
+    }, 'Email address is already in use'),
 
-  password: tex.password({ min: 8 }),
-  confirmPassword: tex.string(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: 'Passwords must match',
-  path: 'confirmPassword',
-})
+    password: tex.password({ min: 8 }),
+    confirmPassword: tex.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords must match',
+    path: 'confirmPassword',
+  })
 ```
 
 A field's `.refine()` and `.sanitize()` run wherever the field is: in nested objects, array items and record values too. An object's `.refine(fn, { message, path })` runs once all its fields are valid and reports the error on `path`. `parseAsync()` (used for route validation) also runs `.refineAsync()` rules at every depth.
@@ -537,21 +544,25 @@ Apply post-validation data transformations at both the individual field level an
 ```typescript filename="src/http/auth/schema.ts"
 export const LoginSchema = tex.object({
   email: tex.string().transform((val) => val.toLowerCase().trim()),
-  apiKey: tex.string().transform((key) => Buffer.from(key, 'base64').toString('utf-8')),
+  apiKey: tex
+    .string()
+    .transform((key) => Buffer.from(key, 'base64').toString('utf-8')),
 })
 ```
 
 ### Schema-Level Transformations (`TexEngine.transform`)
 
 ```typescript filename="src/http/users/schema.ts"
-export const UserDtoSchema = tex.object({
-  firstName: tex.string(),
-  lastName: tex.string(),
-  birthYear: tex.number(),
-}).transform((user) => ({
-  fullName: `${user.firstName} ${user.lastName}`,
-  age: new Date().getFullYear() - user.birthYear,
-}))
+export const UserDtoSchema = tex
+  .object({
+    firstName: tex.string(),
+    lastName: tex.string(),
+    birthYear: tex.number(),
+  })
+  .transform((user) => ({
+    fullName: `${user.firstName} ${user.lastName}`,
+    age: new Date().getFullYear() - user.birthYear,
+  }))
 ```
 
 ---
@@ -562,10 +573,12 @@ Attach human-readable descriptions and example values to schema fields. These ar
 
 ```typescript filename="src/http/orders/schema.ts"
 export const CreateOrderSchema = tex.object({
-  itemSku: tex.string()
+  itemSku: tex
+    .string()
     .describe('Stock keeping unit identifier')
     .example('SKU-9872-BLU'),
-  quantity: tex.number({ min: 1 })
+  quantity: tex
+    .number({ min: 1 })
     .describe('Number of units ordered')
     .example(2),
 })
@@ -588,7 +601,11 @@ export default controller({
     async handle({ query, res }) {
       const { skip, limit, page } = getPaginationSkip(query)
       const [items, total] = await Promise.all([
-        db.items.findMany({ skip, take: limit, orderBy: { [query.sort || 'createdAt']: query.order || 'desc' } }),
+        db.items.findMany({
+          skip,
+          take: limit,
+          orderBy: { [query.sort || 'createdAt']: query.order || 'desc' },
+        }),
         db.items.count(),
       ])
 
@@ -602,9 +619,7 @@ export default controller({
 
 ```json
 {
-  "data": [
-    { "id": "1", "name": "Item 1" }
-  ],
+  "data": [{ "id": "1", "name": "Item 1" }],
   "pagination": {
     "page": 1,
     "limit": 20,
@@ -627,14 +642,18 @@ Use `tex.env()` in `src/config/env.ts` to validate environment variables during 
 ```typescript filename="src/config/env.ts"
 import { tex } from 'exisjs/validator'
 
-export const env = tex.env({
-  PORT: tex.number({ default: 3000 }),
-  NODE_ENV: tex.enum(['development', 'production', 'test'], { default: 'development' }),
-  DATABASE_URL: tex.string(),
-  JWT_SECRET: tex.string({ min: 32 }),
-  ALLOWED_ORIGINS: tex.array(tex.string()),
-  ENABLE_METRICS: tex.boolean({ default: false }),
-}).parse(process.env)
+export const env = tex
+  .env({
+    PORT: tex.number({ default: 3000 }),
+    NODE_ENV: tex.enum(['development', 'production', 'test'], {
+      default: 'development',
+    }),
+    DATABASE_URL: tex.string(),
+    JWT_SECRET: tex.string({ min: 32 }),
+    ALLOWED_ORIGINS: tex.array(tex.string()),
+    ENABLE_METRICS: tex.boolean({ default: false }),
+  })
+  .parse(process.env)
 ```
 
 If any required variable is missing or invalid, `tex.env().parse()` throws during initialization and logs the error descriptors before the server accepts traffic.
@@ -713,8 +732,8 @@ Query strings and path parameters always arrive as strings. For Zod object schem
 ```typescript
 const ListQuery = z.object({
   page: z.number().int().min(1).default(1), // ?page=2      -> 2
-  active: z.boolean().optional(),           // ?active=true -> true
-  from: z.date().optional(),                // ?from=2026-10-01 -> Date
+  active: z.boolean().optional(), // ?active=true -> true
+  from: z.date().optional(), // ?from=2026-10-01 -> Date
 })
 ```
 

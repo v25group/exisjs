@@ -22,7 +22,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.x
-          registry-url: 'https://registry.npmjs.org'
 
       # npm ci installs exactly the lockfile: a package published after the
       # last review can't reach a release
@@ -35,7 +34,24 @@ jobs:
       - name: Run Tests
         run: npm run test
 
-      # A prerelease must never move `latest` (docs/RELEASING.md): the npm
+      # The four packages are released as one version group: a package left
+      # on an old version would be silently skipped below
+      - name: Check package versions match the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          EXPECTED="${TAG#v}"
+          FAILED=0
+          for PKG in exisjs cli create fetch; do
+            VERSION=$(node -p "require('./packages/$PKG/package.json').version")
+            if [ "$VERSION" != "$EXPECTED" ]; then
+              echo "packages/$PKG is at $VERSION, the tag $TAG needs $EXPECTED"
+              FAILED=1
+            fi
+          done
+          exit $FAILED
+
+      # A prerelease must never move `latest` (CONTRIBUTING.md): the npm
       # tag comes from the version, -alpha -> alpha, -beta -> beta, -rc -> next
       - name: Choose the npm tag
         run: |
@@ -51,6 +67,30 @@ jobs:
           echo "Publishing $VERSION with tag $TAG"
           echo "NPM_TAG=$TAG" >> "$GITHUB_ENV"
 
+      # Trusted publishing (OIDC) needs npm >= 11.5.1 and Node >= 22.14. Node
+      # 24 bundles a new enough npm, but pinning keeps a Node update from
+      # changing how releases authenticate
+      - name: Use a pinned npm
+        run: |
+          npm install -g npm@11.21.2
+          npm --version
+
+      # npm tries trusted publishing first (the id-token permission above)
+      # and falls back to a token only when one is configured. Once the
+      # trusted publisher is set up for all four packages on npmjs.com
+      # (CONTRIBUTING.md), delete the NPM_TOKEN secret and this step does
+      # nothing
+      - name: Configure npm authentication
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            npm config set "//registry.npmjs.org/:_authToken" "$NPM_TOKEN" --location=user
+            echo "::warning::Publishing can fall back to the NPM_TOKEN secret. Configure trusted publishing on npmjs.com and delete the secret before January 2027."
+          else
+            echo "No NPM_TOKEN secret: publishing with npm trusted publishing (OIDC)"
+          fi
+
       - name: Publish @exisjs/cli
         run: |
           VERSION=$(node -p "require('./packages/cli/package.json').version")
@@ -60,8 +100,6 @@ jobs:
           else
             echo "@exisjs/cli@$VERSION is already published. Skipping."
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish exisjs
         run: |
@@ -72,8 +110,6 @@ jobs:
           else
             echo "exisjs@$VERSION is already published. Skipping."
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish create-exisjs
         run: |
@@ -84,8 +120,6 @@ jobs:
           else
             echo "create-exisjs@$VERSION is already published. Skipping."
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish @exisjs/fetch
         run: |
@@ -96,8 +130,6 @@ jobs:
           else
             echo "@exisjs/fetch@$VERSION is already published. Skipping."
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Resolve Release Notes
         id: release_notes
@@ -128,4 +160,3 @@ jobs:
           prerelease: ${{ env.NPM_TAG != 'latest' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-

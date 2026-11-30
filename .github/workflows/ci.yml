@@ -9,11 +9,21 @@ on:
       - main
 
 jobs:
-  test:
+  checks:
+    name: Lint, types and package checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # A committed merge conflict breaks JSON files and npm ci: fail with
+      # the exact file and line instead
+      - name: No merge conflict markers
+        run: |
+          if git grep -n -E '^(<<<<<<<|>>>>>>>) ' -- . ':!CHANGELOG.md' ':!changelog'; then
+            echo "Merge conflict markers found"
+            exit 1
+          fi
 
       - name: Setup Node.js 24.x
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -36,9 +46,6 @@ jobs:
       - name: Typecheck (sources, tests, bench)
         run: npm run typecheck
 
-      - name: Run Tests
-        run: npm test
-
       # B8: a production install must stay small and free of build tooling
       - name: Production install size budget
         run: node scripts/size-budget.mjs
@@ -49,6 +56,63 @@ jobs:
           npx --yes publint@0.3 packages/cli
           npx --yes @arethetypeswrong/cli@0.18 --pack packages/exisjs
           npx --yes @arethetypeswrong/cli@0.18 --pack packages/cli
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux also runs the Redis and MongoDB integration tests of
+          # @exisjs/redis and @exisjs/mongo (they skip when the URL is unset)
+          - os: ubuntu-latest
+            redis_image: redis:7
+            mongo_image: mongo:8
+            redis_url: redis://localhost:6379
+            mongodb_url: mongodb://localhost:27017
+          # Service containers only run on Linux runners: an empty image
+          # skips the service, and the URLs stay unset
+          - os: windows-latest
+    services:
+      redis:
+        image: ${{ matrix.redis_image }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mongodb:
+        image: ${{ matrix.mongo_image }}
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js 24.x
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.x
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run Tests
+        run: npm test
+        env:
+          REDIS_URL: ${{ matrix.redis_url }}
+          MONGODB_URL: ${{ matrix.mongodb_url }}
 
   examples:
     name: Examples and scaffold

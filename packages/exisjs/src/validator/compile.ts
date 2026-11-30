@@ -231,10 +231,22 @@ class Generator {
           code += `if(${v}.length>${m.max})${this.fail(`array exceeds maximum length of ${m.max}`, path)};`
         }
         const itemCheck = this.value(item, el, [...path, i])
+        // A nullable item may be null and an optional one undefined (S9)
+        const skip: string[] = []
+        if (item.nullable) skip.push(`${el}!==null`)
+        if (
+          item.optional &&
+          item.defaultRef === undefined &&
+          item.defaultValue === undefined
+        ) {
+          skip.push(`${el}!==undefined`)
+        }
         code +=
           `const ${arr}=new Array(${v}.length);` +
           `for(let ${i}=0;${i}<${v}.length;${i}++){let ${el}=${v}[${i}];` +
-          (item.nullable ? `if(${el}!==null){${itemCheck}}` : itemCheck) +
+          (skip.length > 0
+            ? `if(${skip.join('&&')}){${itemCheck}}`
+            : itemCheck) +
           `${arr}[${i}]=${el};}` +
           `${v}=${m.dedupe ? `D(${arr})` : arr};`
         return code

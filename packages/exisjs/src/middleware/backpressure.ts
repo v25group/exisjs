@@ -10,20 +10,40 @@ export interface BackpressureOptions {
   timeoutMs?: number
 }
 
+/** Live numbers of a backpressure middleware, read by `/metrics` */
+export interface BackpressureStats {
+  /** Requests being processed */
+  active: number
+  /** Requests waiting for a free slot */
+  waiting: number
+  /** Requests answered 503 because the queue was full or the wait timed out */
+  rejected: number
+}
+
 export function backpressureMiddleware(
   options: BackpressureOptions = {}
-): Handler {
+): Handler & { stats: () => BackpressureStats } {
   const maxConcurrent = options.maxConcurrent ?? 1000
   const maxQueue = options.maxQueue ?? 500
   const timeoutMs = options.timeoutMs ?? 10000
 
   let activeCount = 0
+  let waiting = 0
+  let rejected = 0
 
   interface QueuedRequest {
     res: Response
     next: NextFunction
     timer: NodeJS.Timeout
     isCancelled: boolean
+    left: boolean
+  }
+
+  // Each queued request leaves the queue once: started, timed out or closed
+  const leave = (queued: QueuedRequest) => {
+    if (queued.left) return
+    queued.left = true
+    waiting--
   }
 
   const queue: QueuedRequest[] = []
@@ -44,15 +64,17 @@ export function backpressureMiddleware(
       const queued = queue.shift()!
       clearTimeout(queued.timer)
       if (queued.isCancelled) continue
+      leave(queued)
       start(queued.res, queued.next)
     }
   }
 
-  return (req: Request, res: Response, next: NextFunction) => {
+  const handler = (req: Request, res: Response, next: NextFunction) => {
     if (activeCount < maxConcurrent) return start(res, next)
 
     // Capacity reached, queue the request
     if (queue.length >= maxQueue) {
+      rejected++
       return next(
         HttpError.serviceUnavailable(
           'Server is at capacity. Please try again later.'
@@ -65,9 +87,12 @@ export function backpressureMiddleware(
       next,
       timer: setTimeout(() => {
         queuedReq.isCancelled = true
+        leave(queuedReq)
+        rejected++
         next(HttpError.serviceUnavailable('Request timed out in queue.'))
       }, timeoutMs),
       isCancelled: false,
+      left: false,
     }
     queuedReq.timer.unref?.()
     // A client that gives up while waiting frees its place in the queue
@@ -75,10 +100,19 @@ export function backpressureMiddleware(
       if (!queuedReq.isCancelled) {
         queuedReq.isCancelled = true
         clearTimeout(queuedReq.timer)
+        leave(queuedReq)
       }
     })
+    waiting++
     queue.push(queuedReq)
   }
+  return Object.assign(handler, {
+    stats: (): BackpressureStats => ({
+      active: activeCount,
+      waiting,
+      rejected,
+    }),
+  })
 }
 
 const QUEUE_KEYS = ['driver', 'maxConcurrent', 'maxQueue', 'timeoutMs']

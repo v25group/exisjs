@@ -275,6 +275,16 @@ export class DatabaseManager {
   }
 
   /**
+   * How many databases are registered and how many of them are connected
+   * in this process. Synchronous and free: no ping, for `/metrics`.
+   */
+  static stats(): { registered: number; connected: number } {
+    let connected = 0
+    for (const db of this.databases.values()) if (db._connected) connected++
+    return { registered: this.databases.size, connected }
+  }
+
+  /**
    * Clears registered databases (useful for testing).
    */
   static clear(): void {
