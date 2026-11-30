@@ -16,7 +16,8 @@ export const nightlySync = cron({
   }
 })
 
-export const heartbeat = cron.interval(10_000, async ({ log }) => {
+// An interval job, every 5 minutes (a short interval fills the dev terminal)
+export const heartbeat = cron.interval(5 * 60_000, async ({ log }) => {
   log.info('System heartbeat')
   return { alive: true }
 }, {

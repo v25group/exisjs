@@ -886,22 +886,33 @@ async function devServerScenario(dir, label) {
           server
         )
         started = true
+        // The example logs "Application started" from onListen, after the banner
+        await waitUntil(
+          () => out().includes('Application started'),
+          15_000,
+          'the app\'s startup log "Application started"',
+          server
+        )
         const text = out()
         const app = text.indexOf('Application started')
+        const cron = text.indexOf('Mounted cron')
         const banner = text.search(/EXIS v[\d.]+\s+ready in/)
-        assert(
-          app !== -1,
-          'the app\'s startup log "Application started" never appeared'
-        )
         assert(banner !== -1, 'banner "EXIS v<version> ready in" not found')
         assert(
           bannerPort(text) === port,
           `banner shows port ${bannerPort(text)}, expected ${port}`
         )
-        const order =
-          app < banner ? 'app logs, then banner' : 'banner, then app logs'
-        info(G, 'observed output order', order)
-        return order
+        // B67: the banner comes first; ExisJS's cron lines and the app's
+        // onListen log sit under it
+        assert(
+          app > banner,
+          'B67: "Application started" printed above the banner'
+        )
+        assert(
+          cron === -1 || cron > banner,
+          'B67: "Mounted cron" printed above the banner'
+        )
+        return 'banner, then cron lines and onListen log'
       },
       2 * MINUTE
     )

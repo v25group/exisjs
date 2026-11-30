@@ -195,6 +195,13 @@ async function start() {
       }
     }
   } catch (err: any) {
+    // Lines held for the banner are printed with the error, never lost
+    try {
+      const { releaseStartupLogs } = await import('../server/startup-log.js')
+      releaseStartupLogs(undefined)
+    } catch {
+      // nothing held
+    }
     try {
       const error = err instanceof Error ? err : new Error(String(err))
       const { formatDevError, errorLogRecord } =

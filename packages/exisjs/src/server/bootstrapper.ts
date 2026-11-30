@@ -13,6 +13,7 @@ import {
   type MemoryStoreKind,
 } from '../utils/memory-stores'
 import { cacheUsesMemoryStore } from '../middleware/cache-store'
+import { releaseStartupLogs } from './startup-log'
 
 // Only present under the Bun runtime; typed locally so the file compiles without @types/bun
 declare const Bun: unknown
@@ -131,6 +132,8 @@ export class ServerBootstrapper {
       const userOnListen = onListen
       onListen = async (address) => {
         await this.printStartupBanner(address.port)
+        // ExisJS's own startup lines (mounted cron jobs) go under the banner
+        releaseStartupLogs(this.app)
         userOnListen?.(address)
       }
     }

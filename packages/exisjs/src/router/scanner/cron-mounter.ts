@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { App } from '../../server/app'
+import { startupInfo } from '../../server/startup-log'
 import { getFilesRecursively, scanDirectory } from './fs-scanner'
 
 export interface CronFileEntry {
@@ -134,7 +135,7 @@ export async function mountCronJobs(
  */
 /** Listed when `exisjs dev` starts; a reload mounts the same jobs again, so it stays quiet */
 function logMounted(app: App, message: string): void {
-  if (!process.env.__EXIS_IS_RESTART) app.log.info(message)
+  startupInfo(app, message)
 }
 
 export function mountCronJobsFromEntries(
