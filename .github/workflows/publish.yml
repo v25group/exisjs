@@ -34,7 +34,7 @@ jobs:
       - name: Run Tests
         run: npm run test
 
-      # The four packages are released as one version group: a package left
+      # The six packages are released as one version group: a package left
       # on an old version would be silently skipped below
       - name: Check package versions match the tag
         env:
@@ -42,7 +42,7 @@ jobs:
         run: |
           EXPECTED="${TAG#v}"
           FAILED=0
-          for PKG in exisjs cli create fetch; do
+          for PKG in exisjs cli create fetch mongo redis; do
             VERSION=$(node -p "require('./packages/$PKG/package.json').version")
             if [ "$VERSION" != "$EXPECTED" ]; then
               echo "packages/$PKG is at $VERSION, the tag $TAG needs $EXPECTED"
@@ -77,7 +77,7 @@ jobs:
 
       # npm tries trusted publishing first (the id-token permission above)
       # and falls back to a token only when one is configured. Once the
-      # trusted publisher is set up for all four packages on npmjs.com
+      # trusted publisher is set up for all six packages on npmjs.com
       # (CONTRIBUTING.md), delete the NPM_TOKEN secret and this step does
       # nothing
       - name: Configure npm authentication
@@ -129,6 +129,26 @@ jobs:
             npm publish --workspace=packages/fetch --access public --provenance --tag "$NPM_TAG"
           else
             echo "@exisjs/fetch@$VERSION is already published. Skipping."
+          fi
+
+      - name: Publish @exisjs/mongo
+        run: |
+          VERSION=$(node -p "require('./packages/mongo/package.json').version")
+          EXISTS=$(npm view @exisjs/mongo@$VERSION version 2>/dev/null || echo "")
+          if [ -z "$EXISTS" ]; then
+            npm publish --workspace=packages/mongo --access public --provenance --tag "$NPM_TAG"
+          else
+            echo "@exisjs/mongo@$VERSION is already published. Skipping."
+          fi
+
+      - name: Publish @exisjs/redis
+        run: |
+          VERSION=$(node -p "require('./packages/redis/package.json').version")
+          EXISTS=$(npm view @exisjs/redis@$VERSION version 2>/dev/null || echo "")
+          if [ -z "$EXISTS" ]; then
+            npm publish --workspace=packages/redis --access public --provenance --tag "$NPM_TAG"
+          else
+            echo "@exisjs/redis@$VERSION is already published. Skipping."
           fi
 
       - name: Resolve Release Notes

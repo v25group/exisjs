@@ -204,7 +204,7 @@ The publish workflow (`.github/workflows/publish.yml`) authenticates to npm with
 
 npm stops accepting tokens that bypass two-factor authentication for publishing in January 2027. Until trusted publishing is configured, the workflow falls back to the `NPM_TOKEN` repository secret if it is set and prints a warning.
 
-**One-time setup, done by a maintainer who owns the packages on npmjs.com.** Repeat steps 1 to 4 for each of the four packages: `exisjs`, `@exisjs/cli`, `create-exisjs` and `@exisjs/fetch`.
+**One-time setup, done by a maintainer who owns the packages on npmjs.com.** Repeat steps 1 to 4 for each of the six packages: `exisjs`, `@exisjs/cli`, `create-exisjs`, `@exisjs/fetch`, `@exisjs/mongo` and `@exisjs/redis`.
 
 1. Sign in to [npmjs.com](https://www.npmjs.com/) and open the package settings page: `https://www.npmjs.com/package/<package>/access` (for example `https://www.npmjs.com/package/@exisjs/cli/access`).
 2. In the **Trusted Publisher** section, choose **GitHub Actions**.
@@ -225,7 +225,7 @@ Then, once for the repository:
 6. In GitHub, delete the `NPM_TOKEN` secret (**Settings → Secrets and variables → Actions**). The **Configure npm authentication** step then logs "No NPM_TOKEN secret: publishing with npm trusted publishing (OIDC)".
 7. On npmjs.com, revoke the old automation token (**Access Tokens**), and on each package's **access** page set **Publishing access** to **Require two-factor authentication and disallow tokens**. Trusted publishing keeps working with this setting.
 
-If a publish fails with `E404` or `ENEEDAUTH` after the secret is gone, the trusted publisher for that package is missing or a field does not match: the workflow filename is case-sensitive and must be the file name only, not the path. Renaming `publish.yml` or adding a GitHub environment to the job requires updating the trusted publisher of all four packages.
+If a publish fails with `E404` or `ENEEDAUTH` after the secret is gone, the trusted publisher for that package is missing or a field does not match: the workflow filename is case-sensitive and must be the file name only, not the path. Renaming `publish.yml` or adding a GitHub environment to the job requires updating the trusted publisher of all six packages.
 
 ## License
 
