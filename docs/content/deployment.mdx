@@ -1,8 +1,8 @@
 ---
 title: "Deploying with Docker"
 description: "Build an ExisJS app into a small production image, keep secrets out of the build, run the server as one process that shuts down gracefully, and wire up health checks."
-nextUrl: "/docs/exisjs-mcp"
-nextTitle: "AI Integration (MCP)"
+nextUrl: "/docs/mongo"
+nextTitle: "Shared Stores with MongoDB"
 ---
 
 # Deploying with Docker
@@ -191,7 +191,7 @@ A checklist of what a real deployment needed, beyond the Dockerfile.
 
 **More than one instance**
 
-- Rate limits, idempotency keys, `@Cacheable` results and cron runs are kept per process by default. With two or more instances, give `rateLimit()` and `idempotent()` a shared `store`, set `app.cron.lock`, and set `cache: { store }` (for example from `@exisjs/redis` or `@exisjs/mongo`). In production, ExisJS logs one warning at start naming the in-memory stores still in use; `memoryStoreWarning: false` hides it for a single-instance app.
+- Rate limits, idempotency keys, `@Cacheable` results and cron runs are kept per process by default. With two or more instances, give `rateLimit()` and `idempotent()` a shared `store`, set `app.cron.lock`, and set `cache: { store }` (for example from `@exisjs/redis` or [`@exisjs/mongo`](/docs/mongo)). In production, ExisJS logs one warning at start naming the in-memory stores still in use; `memoryStoreWarning: false` hides it for a single-instance app.
 
 **Seed scripts**
 

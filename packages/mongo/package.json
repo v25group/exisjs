@@ -1,0 +1,60 @@
+{
+  "name": "@exisjs/mongo",
+  "version": "0.11.0",
+  "description": "MongoDB stores for ExisJS: rate limits, idempotency keys, cron locks and the @Cacheable cache, shared by every instance",
+  "keywords": [
+    "exisjs",
+    "exis",
+    "mongodb",
+    "mongoose",
+    "rate-limit",
+    "idempotency",
+    "cron",
+    "cache",
+    "distributed-lock"
+  ],
+  "homepage": "https://github.com/v25group/exisjs/tree/main/packages/mongo#readme",
+  "bugs": {
+    "url": "https://github.com/v25group/exisjs/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v25group/exisjs.git",
+    "directory": "packages/mongo"
+  },
+  "license": "MIT",
+  "author": "V25 Group <support@v25group.com>",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "commonjs",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "prebuild": "node -e \"require('fs').rmSync('dist', {recursive:true, force:true}); require('fs').rmSync('tsconfig.tsbuildinfo', {force:true})\"",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "exisjs": "~0.11.0",
+    "mongodb": ">=6 <8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "mongodb": "^7.8.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

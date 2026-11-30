@@ -64,6 +64,7 @@ npm test
 | `packages/exisjs` | The framework: server, router, validator, DI, middleware, CLI, testing utilities |
 | `packages/create` | `create-exisjs`, the project scaffolder |
 | `packages/fetch` | `@exisjs/fetch`, the HTTP client |
+| `packages/mongo` | `@exisjs/mongo`, MongoDB shared stores (tests need `MONGODB_URL`) |
 | `packages/*/tests` | Tests for each package |
 | `docs/content`, `docs/reference` | Guides and API reference (shipped inside the `exisjs` package) |
 | `examples/` | Example applications, checked by `npm run verify:examples` |

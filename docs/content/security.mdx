@@ -179,7 +179,7 @@ export async function login(email: string, password: string) {
 
 Both throw the standard `429 RATE_LIMIT_EXCEEDED` error, with `details.retryAfter` in seconds. `assertNotLimited` needs a store with `get()`; `reset()` is optional on custom stores.
 
-A MongoDB store, for apps without Redis, shared by every instance. The TTL index deletes a key's document after its window:
+For MongoDB, [`@exisjs/mongo`](/docs/mongo) ships `MongoRateLimitStore` (with stores for idempotency, cron locks and the cache). A minimal store of your own, shared by every instance, looks like this; the TTL index deletes a key's document after its window:
 
 ```typescript filename="src/common/rate-limit-store.ts"
 import type { RateLimitStore } from 'exisjs/middleware'

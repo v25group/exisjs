@@ -1,0 +1,172 @@
+---
+title: 'Shared Stores with MongoDB'
+description: 'Share rate limits, idempotency keys, cron locks and the @Cacheable cache between every instance of an ExisJS app with @exisjs/mongo.'
+nextUrl: '/docs/exisjs-mcp'
+nextTitle: 'AI Integration (MCP)'
+---
+
+# Shared Stores with MongoDB
+
+By default, rate limits, idempotency keys, cron locks and `@Cacheable` results live in one process. With two or more instances (several containers, a cluster, serverless), each instance keeps its own: a limit of 100 allows 100 per instance, a repeated payment can run on a second instance, every instance runs every cron job, and `@CacheEvict` only clears one cache.
+
+`@exisjs/mongo` keeps all four in MongoDB, so every instance shares them. It works with the native `mongodb` driver (6.x or 7.x) and with Mongoose.
+
+## Install
+
+```bash
+npm install @exisjs/mongo mongodb
+```
+
+## Wiring the stores
+
+`mongoStores(db)` creates all four stores on one database. Their collections are named with a prefix, `exis_` by default.
+
+```typescript filename="src/database/stores.ts"
+import { MongoClient } from 'mongodb'
+import { mongoStores } from '@exisjs/mongo'
+
+export const client = new MongoClient(process.env.MONGODB_URL!)
+export const stores = mongoStores(client.db('app'))
+```
+
+The native driver connects on first use, so the stores can be created before `client.connect()`.
+
+### Rate limits
+
+```typescript filename="src/http/boundary.ts"
+import { defineBoundary } from 'exisjs/router'
+import { rateLimit } from 'exisjs/middleware'
+import { stores } from '../database/stores'
+
+export const config = defineBoundary({
+  middleware: [
+    rateLimit({ max: 100, windowMs: 60_000, store: stores.rateLimit }),
+  ],
+})
+```
+
+`consume()` and `assertNotLimited()` take the same store, for limits keyed on something only the handler knows, such as a login email (see [Security](/docs/security#login-lockout-keyed-on-the-email-consume-assertnotlimited)). Each hit is one atomic `findOneAndUpdate`, so concurrent requests on different instances are each counted once. Windows end by the database server's clock, so instances with drifting clocks still agree.
+
+### Idempotency keys
+
+```typescript filename="src/http/checkout/route.ts"
+import { controller, route } from 'exisjs/router'
+import { idempotent } from 'exisjs/middleware'
+import { stores } from '../../database/stores'
+
+export default controller({
+  charge: route.post('/', {
+    middleware: [idempotent({ store: stores.idempotency })],
+    async handle({ body, res }) {
+      const charge = await paymentService.createCharge(body)
+      res.status(201).json({ success: true, charge })
+    },
+  }),
+})
+```
+
+`@Idempotent({ store: stores.idempotency })` does the same on a controller method. `MongoIdempotencyStore` implements `claim` and `release`: when one request reaches two instances at once, only one claims the key and runs the handler; the other gets `409`, or the stored response if the first already finished.
+
+### Cron jobs
+
+```typescript filename="src/http/server.ts"
+import { exis } from 'exisjs'
+import { stores } from '../database/stores'
+
+export default exis({
+  async onStart(app) {
+    app.cron.lock = stores.cronLock
+  },
+})
+```
+
+Each tick, the instance that takes the lock runs the job; the others skip it. The lock is released when the run ends and expires after `lockTtlMs` if the instance dies. Only the holder can release it.
+
+### `@Cacheable`
+
+```typescript filename="exis.config.ts"
+import { defineConfig } from 'exisjs'
+import { stores } from './src/database/stores'
+
+export default defineConfig({
+  cache: { store: stores.cache },
+})
+```
+
+Values are saved as JSON text, so cache JSON-safe data: a `Date` comes back as a string. A MongoDB document holds at most 16 MB.
+
+### One store at a time
+
+Each store is also a class, with options for its collection name:
+
+```typescript
+import {
+  MongoRateLimitStore,
+  MongoIdempotencyStore,
+  MongoCronLock,
+  MongoCacheStore,
+} from '@exisjs/mongo'
+
+const limits = new MongoRateLimitStore(db, { collection: 'login_limits' })
+const cache = new MongoCacheStore(db, { prefix: 'billing_', ttlMs: 60_000 })
+```
+
+| Store                   | Default collection(s)                         | Options besides `prefix`, `collection`, `autoIndex`                |
+| ----------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| `MongoRateLimitStore`   | `exis_rate_limits`                            |                                                                    |
+| `MongoIdempotencyStore` | `exis_idempotency`, `exis_idempotency_claims` | `claimsCollection`, `ttlMs` (default 24 h)                         |
+| `MongoCronLock`         | `exis_cron_locks`                             | `instance`: label saved with the lock (default `<hostname>:<pid>`) |
+| `MongoCacheStore`       | `exis_cache`                                  | `ttlMs` (default 5 min)                                            |
+
+## Mongoose
+
+A Mongoose app passes its connection's native database, after it connects:
+
+```typescript
+import mongoose from 'mongoose'
+import { mongoStores } from '@exisjs/mongo'
+
+await mongoose.connect(process.env.MONGODB_URL!)
+export const stores = mongoStores(mongoose.connection.db!)
+```
+
+`mongoose.connection.db` is `undefined` until the connection opens. Mongoose bundles its own `mongodb` driver; if TypeScript reports two different `Db` types, install the `mongodb` version Mongoose uses.
+
+## Indexes
+
+Every collection gets one TTL index on `expiresAt` (`expireAfterSeconds: 0`, named `exis_ttl`), so MongoDB deletes expired windows, records, claims, locks and cache entries. Lookups use `_id`, which is always indexed.
+
+Each store creates its index the first time it is used. To create them at start or in a migration instead:
+
+```typescript
+await stores.ensureIndexes() // safe to run again
+```
+
+With `mongoStores(db, { autoIndex: false })`, the stores never create indexes, for databases where the app user may not run `createIndex`; then run `ensureIndexes()` once with a user that may.
+
+MongoDB's TTL monitor deletes expired documents about once a minute. The stores do not wait for it: an expired document is treated as missing at once, and an expired claim or lock can be taken straight away.
+
+## Money: keep a unique key in your own data
+
+Idempotency keys stop most duplicate charges, but they depend on the client sending the same key, and stored responses expire (24 hours by default). For payments, transfers and orders, a domain-level unique key is still the strongest option: for example a unique index on `{ accountId, clientOrderId }` in your payments collection, so a second insert fails whatever path it came through. Use `idempotent()` on top of that, not instead of it.
+
+## Testing your setup
+
+The package passes the [store conformance suites](/docs/testing#testing-a-custom-store-runstoreconformance). To run them against your own database:
+
+```typescript
+import { runStoreConformance } from 'exisjs/testing'
+import {
+  MongoRateLimitStore,
+  MongoIdempotencyStore,
+  MongoCronLock,
+  MongoCacheStore,
+} from '@exisjs/mongo'
+
+runStoreConformance('mongo', {
+  rateLimit: { create: () => new MongoRateLimitStore(db), ttlMs: 200 },
+  idempotency: { create: () => new MongoIdempotencyStore(db), ttlMs: 200 },
+  cronLock: { create: () => new MongoCronLock(db), ttlMs: 200 },
+  cache: { create: () => new MongoCacheStore(db), ttlMs: 200 },
+})
+```
