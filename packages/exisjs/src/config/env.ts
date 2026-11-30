@@ -16,13 +16,27 @@ let combinedEnv: Env | undefined = undefined
 let parsedEnv: Env | undefined = undefined
 let cachedLoadedEnvFiles: LoadedEnvFiles = []
 let _previousLoadedEnvFiles: LoadedEnvFiles = []
+// Keys (and values) taken from .env files by the last load
+const fileKeys = new Map<string, string>()
+
+/**
+ * True when `EXIS_NO_ENV_FILE` is set (`1` or `true`): no `.env*` file is
+ * read, for containers whose environment comes from the platform.
+ * `exisjs start --no-env-file` sets it.
+ */
+export function isEnvFileDisabled(): boolean {
+  const value = process.env.EXIS_NO_ENV_FILE
+  return value === '1' || value === 'true'
+}
 
 function replaceProcessEnv(sourceEnv: Env) {
   Object.keys(process.env).forEach((key) => {
     if (key.startsWith('__EXIS_') || key.startsWith('EXIS_')) {
       return
     }
-    if (sourceEnv[key] === undefined || sourceEnv[key] === '') {
+    // A key present in the source stays, even with an empty value: a variable
+    // that is set always wins over the .env files, as in dotenv and Next.js
+    if (sourceEnv[key] === undefined) {
       delete process.env[key]
     }
   })
@@ -55,13 +69,19 @@ export function processEnv(
 
   process.env.__EXIS_PROCESSED_ENV = 'true'
 
-  const origEnv = Object.assign({}, initialEnv)
+  // Everything in process.env that did not come from a .env file wins over
+  // the files, even a variable set to an empty string
+  const origEnv = Object.assign({}, process.env)
   const parsed: dotenv.DotenvParseOutput = {}
+  // dotenv-expand writes every parsed key into the env object it is given
+  // (and treats '' as unset), so give it a copy: the real process.env must
+  // keep a variable that is set, even to an empty string
+  const expandEnv: Env = Object.assign({}, process.env)
   for (const envFile of loadedEnvFiles) {
     try {
       let result: any = {}
       result.parsed = dotenv.parse(envFile.contents)
-      result = dotenvExpand(result)
+      result = dotenvExpand({ ...result, processEnv: expandEnv })
       for (const key of Object.keys(result.parsed || {})) {
         if (
           typeof parsed[key] === 'undefined' &&
@@ -79,12 +99,29 @@ export function processEnv(
     }
   }
 
+  for (const [key, value] of Object.entries(parsed)) {
+    fileKeys.set(key, value)
+  }
   return [Object.assign(process.env, parsed), parsed]
 }
+
+/**
+ * Removes the keys a previous load took from .env files, so a reload sees
+ * edited values. A key the user set (in the shell, a parent process or code)
+ * was never recorded, and a file key the code changed since is left alone.
+ */
+function unloadFileKeys() {
+  for (const [key, value] of fileKeys) {
+    if (process.env[key] === value) delete process.env[key]
+  }
+  fileKeys.clear()
+}
+
 export function resetEnv() {
   if (initialEnv) {
     replaceProcessEnv(initialEnv)
   }
+  fileKeys.clear()
 }
 /**
  * Automatically loads .env files into process.env.
@@ -107,20 +144,21 @@ export function loadEnv(
   if (combinedEnv && !forceReload) {
     return { combinedEnv, parsedEnv, loadedEnvFiles: cachedLoadedEnvFiles }
   }
-  replaceProcessEnv(initialEnv)
+  unloadFileKeys()
   _previousLoadedEnvFiles = cachedLoadedEnvFiles
   cachedLoadedEnvFiles = []
-  const _isTest = process.env.NODE_ENV === 'test'
   const currentMode = mode || process.env.NODE_ENV || 'development'
 
-  const dotenvFiles = [
-    `.env.${currentMode}.local`,
-    currentMode !== 'test' && `.env.local`,
-    `.env.${currentMode}`,
-    '.env',
-    currentMode === 'production' && '.env.development.local',
-    currentMode === 'production' && '.env.development',
-  ].filter(Boolean) as string[]
+  // Same files and order as Next.js. Only the current mode's files are read:
+  // production never reads .env.development*, and test skips .env.local
+  const dotenvFiles = isEnvFileDisabled()
+    ? []
+    : ([
+        `.env.${currentMode}.local`,
+        currentMode !== 'test' && `.env.local`,
+        `.env.${currentMode}`,
+        '.env',
+      ].filter(Boolean) as string[])
   for (const envFile of dotenvFiles) {
     const dotEnvPath = path.join(dir, envFile)
     try {

@@ -1,4 +1,6 @@
+import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { parseEnv, loadEnv, resetEnv } from '../src/config/env'
 import { createTempDir, cleanupTempDir, writeTempFile } from './helpers'
 import { describe, it, expect, beforeEach, afterEach } from '../src/testing'
@@ -84,15 +86,83 @@ describe('loadEnv', () => {
     expect(process.env.DB_NAME).toBe('prod_db')
   })
 
-  it('falls back to .env.development in production mode if production file is absent', () => {
+  it('never reads .env.development files in production mode', () => {
     writeTempFile(
       tmpDir,
       '.env.development',
-      'DATABASE_URL=postgres://localhost/dev'
+      'B69_DATABASE_URL=postgres://localhost/dev'
     )
+    writeTempFile(tmpDir, '.env.development.local', 'B69_LOCAL=dev-local')
+    writeTempFile(tmpDir, '.env', 'B69_BASE=base')
 
     loadEnv(tmpDir, 'production', true)
 
-    expect(process.env.DATABASE_URL).toBe('postgres://localhost/dev')
+    expect(process.env.B69_DATABASE_URL).toBe(undefined)
+    expect(process.env.B69_LOCAL).toBe(undefined)
+    expect(process.env.B69_BASE).toBe('base')
+    delete process.env.B69_BASE
+  })
+
+  it('reads only the current mode files, and .env.local is skipped in test mode', () => {
+    writeTempFile(tmpDir, '.env.test', 'B69_T=test')
+    writeTempFile(tmpDir, '.env.development', 'B69_T=dev')
+    writeTempFile(tmpDir, '.env.local', 'B69_L=local')
+
+    const { loadedEnvFiles } = loadEnv(tmpDir, 'test', true)
+
+    expect(process.env.B69_T).toBe('test')
+    expect(process.env.B69_L).toBe(undefined)
+    expect(loadedEnvFiles.map((f) => f.path)).toEqual(['.env.test'])
+  })
+
+  it('reads no env file when EXIS_NO_ENV_FILE is set', () => {
+    writeTempFile(tmpDir, '.env', 'B69_NOFILE=from-file')
+    process.env.EXIS_NO_ENV_FILE = '1'
+    try {
+      loadEnv(tmpDir, 'production', true)
+      expect(process.env.B69_NOFILE).toBe(undefined)
+    } finally {
+      delete process.env.EXIS_NO_ENV_FILE
+    }
+  })
+
+  it('keeps a variable set to an empty string over the .env file', () => {
+    writeTempFile(tmpDir, '.env', 'B68_KEY=from-file\nB68_OTHER=other')
+    process.env.B68_KEY = ''
+    try {
+      loadEnv(tmpDir, 'development', true)
+      expect('B68_KEY' in process.env).toBe(true)
+      expect(process.env.B68_KEY).toBe('')
+      expect(process.env.B68_OTHER).toBe('other')
+      // A reload (as `exisjs dev` does on each restart) keeps it too
+      writeTempFile(tmpDir, '.env', 'B68_KEY=edited\nB68_OTHER=edited')
+      loadEnv(tmpDir, 'development', true)
+      expect(process.env.B68_KEY).toBe('')
+      expect(process.env.B68_OTHER).toBe('edited')
+    } finally {
+      delete process.env.B68_KEY
+      delete process.env.B68_OTHER
+    }
+  })
+
+  it('keeps an empty value passed by a parent process', () => {
+    writeTempFile(tmpDir, '.env', 'B68_CHILD=from-file')
+    const script = path.join(tmpDir, 'probe.cjs')
+    writeTempFile(
+      tmpDir,
+      'probe.cjs',
+      `const { loadEnv } = require(${JSON.stringify(
+        path.resolve(__dirname, '../dist/config/env.js')
+      )})
+loadEnv(${JSON.stringify(tmpDir)}, 'development', true)
+process.stdout.write(JSON.stringify(process.env.B68_CHILD))`
+    )
+    const dist = path.resolve(__dirname, '../dist/config/env.js')
+    if (!fs.existsSync(dist)) return // needs a build
+    const out = execFileSync(process.execPath, [script], {
+      env: { ...process.env, B68_CHILD: '' },
+      encoding: 'utf8',
+    })
+    expect(out).toBe('""')
   })
 })

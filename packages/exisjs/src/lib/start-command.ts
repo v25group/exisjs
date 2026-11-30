@@ -12,6 +12,8 @@ export interface StartOptions {
   entry?: string
   port?: string
   host?: string
+  /** `false` (`--no-env-file`) reads no `.env*` file; the environment alone is used */
+  envFile?: boolean
 }
 
 // tsc compiles import() to require() for CommonJS; main.js may be ESM
@@ -35,6 +37,7 @@ export async function startBuiltServer(
   if (options.port) process.env.PORT = options.port
   if (options.host) process.env.HOST = options.host
   process.env.NODE_ENV = 'production'
+  if (options.envFile === false) process.env.EXIS_NO_ENV_FILE = '1'
 
   const mainFile = path.join(cwd, '.exis', 'server', 'main.js')
   if (!options.entry && fs.existsSync(mainFile)) {

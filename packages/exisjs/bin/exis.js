@@ -19,9 +19,13 @@ if (command === 'start') {
     const [flag, inline] = args[i].split('=')
     if (flag === '-h' || flag === '--help') {
       console.log(
-        'Usage: exisjs start [--port <port>] [--host <host>] [--entry <file>]'
+        'Usage: exisjs start [--port <port>] [--host <host>] [--entry <file>] [--no-env-file]'
       )
       process.exit(0)
+    }
+    if (flag === '--no-env-file') {
+      options.envFile = false
+      continue
     }
     const name = names[flag]
     if (!name) {
@@ -67,11 +71,12 @@ try {
       })
     return
   }
+  const version = require('../package.json').version
   console.error(
     `\n  \`exisjs ${command ?? ''}\` is in the @exisjs/cli package, which is not installed.\n` +
       '  Install it as a development dependency:\n\n' +
       // The CLI pins exisjs exactly; a bare install takes `latest`, which may not match
-      `    npm install -D @exisjs/cli@${require('../package.json').version}\n\n` +
+      `    npm install exisjs@${version} @exisjs/cli@${version} --save-exact\n\n` +
       '  (`exisjs start` needs only exisjs, so production installs can leave it out.)\n'
   )
   process.exit(1)

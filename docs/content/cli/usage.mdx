@@ -132,6 +132,8 @@ The CLI automatically loads environment variables according to the current execu
 | `.env.<mode>` | Matching mode (e.g. `.env.production`) | Medium |
 | `.env` | All modes | Default |
 
+Only the current mode's files are read (production never reads `.env.development*`), and a variable already set in the environment wins, even when empty. `EXIS_NO_ENV_FILE=1` (or `exisjs start --no-env-file`) skips the files. See [Configuration](/docs/config#environment-variable-management).
+
 ### Overriding the Environment Mode
 
 Use the `-m, --mode <mode>` flag or set `NODE_ENV`:

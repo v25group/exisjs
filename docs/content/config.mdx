@@ -98,6 +98,12 @@ ExisJS automatically loads and expands `.env` files in cascade priority:
 3. `.env.${NODE_ENV}`
 4. `.env`
 
+Only the files of the current mode are read: `NODE_ENV=production` reads `.env.production.local`, `.env.local`, `.env.production` and `.env`, never `.env.development*`.
+
+A variable that is already set in the environment always wins over the files, even when its value is empty. To switch an integration off for one run, start with `MSG91_AUTH_KEY= node .exis/server/main.js`: the empty value stays. In `exisjs dev`, an edit to a `.env` file applies on the next reload, but a variable you set in the shell is never replaced.
+
+To read no `.env` file at all (for example in a container whose environment comes from the platform), set `EXIS_NO_ENV_FILE=1`, or start with `exisjs start --no-env-file`. `node .exis/server/main.js` honours `EXIS_NO_ENV_FILE` too.
+
 ### Type-Safe Validation with `tex`
 
 To ensure configuration values are valid before starting the HTTP server:
