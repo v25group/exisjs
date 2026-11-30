@@ -155,6 +155,7 @@ my-api/
 | [`exisjs`](./packages/exisjs) | Core framework, HTTP pipeline, router, DI container, and Swagger documentation |
 | [`@exisjs/fetch`](./packages/fetch) | Lightweight type-safe HTTP client for frontend and microservice consumption |
 | [`create-exisjs`](./packages/create) | CLI generator for scaffolding starter projects |
+| [`@exisjs/mongo`](./packages/mongo) | MongoDB stores for rate limits, idempotency keys, cron locks and the cache, shared across instances |
 
 ---
 
