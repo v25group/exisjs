@@ -1,6 +1,6 @@
 {
   "name": "exisjs-monorepo",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "ExisJS monorepo: exisjs, @exisjs/cli, create-exisjs, @exisjs/fetch, @exisjs/mongo and @exisjs/redis",
   "homepage": "https://github.com/v25group/exisjs#readme",

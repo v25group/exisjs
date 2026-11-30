@@ -1,6 +1,6 @@
 {
   "name": "@exisjs/mongo",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "MongoDB stores for ExisJS: rate limits, idempotency keys, cron locks and the @Cacheable cache, shared by every instance",
   "keywords": [
     "exisjs",
@@ -47,7 +47,7 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "exisjs": "~0.11.0",
+    "exisjs": "~0.11.1",
     "mongodb": ">=6 <8"
   },
   "devDependencies": {

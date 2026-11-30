@@ -1,6 +1,6 @@
 {
   "name": "@exisjs/redis",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Redis stores for ExisJS: shared rate limits, idempotency keys, cron locks and @Cacheable results across instances",
   "keywords": [
     "exisjs",
@@ -47,7 +47,7 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "exisjs": "~0.11.0",
+    "exisjs": "~0.11.1",
     "ioredis": "^5.0.0"
   },
   "peerDependenciesMeta": {

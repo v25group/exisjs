@@ -10,11 +10,11 @@
     "test": "exisjs test"
   },
   "dependencies": {
-    "exisjs": "^0.11.0",
+    "exisjs": "^0.11.1",
     "mongoose": "^9.12.0"
   },
   "devDependencies": {
-    "@exisjs/cli": "^0.11.0",
+    "@exisjs/cli": "^0.11.1",
     "@types/node": "^24.19.2",
     "typescript": "^5.9.3"
   }
