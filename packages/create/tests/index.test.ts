@@ -90,6 +90,17 @@ describe('create-exis scaffolding', () => {
     expect(
       fs.existsSync(path.join(targetDir, 'src', 'http', 'health', 'route.ts'))
     ).toBe(true)
+    for (const task of ['sync', 'seed']) {
+      const file = path.join(targetDir, 'src', 'database', `${task}.ts`)
+      expect(fs.existsSync(file)).toBe(true)
+      const code = fs.readFileSync(file, 'utf8')
+      expect(
+        code.includes(
+          "import type { DatabaseTaskContext } from 'exisjs/database'"
+        )
+      ).toBe(true)
+      expect(code.includes(`export default async function ${task}(`)).toBe(true)
+    }
 
     // Check package.json contents
     const pkg = JSON.parse(
@@ -258,5 +269,31 @@ describe('create-exis scaffolding', () => {
     )
     expect(pkg.scripts.postbuild.includes("'./dist/docs'")).toBe(true)
     expect(pkg.files.includes('dist')).toBe(true)
+  })
+
+  it('puts indexes and seeds in db tasks, not onReady, and points at shared stores', async () => {
+    const templates = await import('../src/templates')
+    const agents = templates.agentsTemplate()
+    expect(agents.includes('src/database/sync.ts')).toBe(true)
+    expect(agents.includes('exisjs db seed')).toBe(true)
+    expect(agents.includes('@exisjs/redis')).toBe(true)
+    expect(agents.includes('@exisjs/mongo')).toBe(true)
+    expect(agents.includes('goes in \`onReady\`')).toBe(false)
+    for (const paradigm of ['functional', 'oop']) {
+      const server = templates.serverTemplate(paradigm, true)
+      expect(server.includes('src/database/sync.ts')).toBe(true)
+      expect(server.includes('create indexes')).toBe(false)
+    }
+    const js = templates.dbTaskTemplate('sync', false)
+    expect(js.includes('DatabaseTaskContext')).toBe(false)
+    expect(js.includes('export default async function sync({ log })')).toBe(
+      true
+    )
+    const ts = templates.dbTaskTemplate('seed', true)
+    expect(
+      ts.includes(
+        'export default async function seed({ log }: DatabaseTaskContext)'
+      )
+    ).toBe(true)
   })
 })

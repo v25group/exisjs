@@ -21,6 +21,7 @@ import {
   prettierignoreTemplate,
   commonAuthGuardTemplate,
   dbConnectionTemplate,
+  dbTaskTemplate,
   exampleCronTemplate,
   userSchemaTemplate,
   userServiceTemplate,
@@ -390,6 +391,13 @@ function writeTemplates(
     path.join(srcBase, 'database', `db.${ext}`),
     dbConnectionTemplate(useTypeScript)
   )
+  for (const task of ['sync', 'seed'] as const) {
+    write(
+      dir,
+      path.join(srcBase, 'database', `${task}.${ext}`),
+      dbTaskTemplate(task, useTypeScript)
+    )
+  }
   write(
     dir,
     path.join(srcBase, 'cron', `cleanup.${ext}`),
