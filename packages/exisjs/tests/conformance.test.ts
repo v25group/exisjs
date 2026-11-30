@@ -876,6 +876,20 @@ describe('ENT-4: liveness and readiness', () => {
     await closing
   })
 
+  it('skips the drain under exisjs dev, whatever drainMs is (B71)', async () => {
+    const app = new App({ healthcheck: { enabled: true, drainMs: 5000 } })
+    const before = process.env.__EXIS_DEV_SERVER
+    process.env.__EXIS_DEV_SERVER = '1'
+    try {
+      const start = Date.now()
+      await app.close(undefined, 'SIGTERM')
+      expect(Date.now() - start).toBeLessThan(1000)
+    } finally {
+      if (before === undefined) delete process.env.__EXIS_DEV_SERVER
+      else process.env.__EXIS_DEV_SERVER = before
+    }
+  })
+
   it('skips the drain for Ctrl+C in a terminal', async () => {
     const app = new App({ healthcheck: { enabled: true, drainMs: 5000 } })
     const tty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY')

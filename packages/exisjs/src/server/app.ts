@@ -982,8 +982,13 @@ export class App<TRoutes extends Record<string, any> = {}> {
       // Keep serving while /_ready answers 503, so load balancers stop
       // routing here before the listener closes
       // Ctrl+C in a terminal is a person, not a load balancer: no drain
+      // A reload under `exisjs dev` is the CLI restarting its own child: no
+      // load balancer is in front of it, whatever `drainMs` says
       const interactive = signal === 'SIGINT' && !!process.stdin.isTTY
-      const delay = interactive ? 0 : this.readinessDrainMs()
+      const delay =
+        interactive || process.env.__EXIS_DEV_SERVER
+          ? 0
+          : this.readinessDrainMs()
       if (delay > 0) {
         this.log.info(`Not ready; closing the listener in ${delay} ms`)
         await new Promise((r) => setTimeout(r, delay))

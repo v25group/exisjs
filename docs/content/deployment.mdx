@@ -97,7 +97,7 @@ In the `CMD`, run Node itself rather than `npm start`: with npm in between, a re
 
 On `docker stop`:
 
-1. If readiness probes are on (`healthcheck: { enabled: true }`), `/_ready` answers `503` while the server keeps accepting requests for `healthcheck.drainMs` (default 2 seconds in production). That gives the load balancer time to stop sending traffic here. Ctrl+C in a terminal skips this wait.
+1. If readiness probes are on (`healthcheck: { enabled: true }`), `/_ready` answers `503` while the server keeps accepting requests for `healthcheck.drainMs` (default 2 seconds in production). That gives the load balancer time to stop sending traffic here. Ctrl+C in a terminal skips this wait, and so does a reload under `exisjs dev`, whatever `drainMs` is.
 2. The server stops accepting new connections.
 3. Requests in progress get up to 5 seconds to finish.
 4. `onClose` hooks run and registered databases disconnect.
