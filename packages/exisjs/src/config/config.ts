@@ -22,7 +22,9 @@ export type ResolvedConfig = Omit<
   | 'blockSuspiciousProbes'
   | 'authorization'
   | 'errors'
+  | 'cache'
 > & {
+  cache?: ExisConfig['cache']
   ssl?: ExisConfig['ssl']
   queue?: ExisConfig['queue']
   watch?: ExisConfig['watch']
@@ -85,6 +87,7 @@ export const defaultConfig: ResolvedConfig = {
   debugRouting: false,
   asyncContext: false,
   transformResponse: false,
+  memoryStoreWarning: true,
 }
 
 // ─── Deep merge ───────────────────────────────────────────────────────────────

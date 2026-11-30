@@ -267,6 +267,23 @@ await app.cron.trigger('daily-cleanup') // runs it once, now
 const api = createTestContext(app, { cron: true }) // schedules jobs as in production
 ```
 
+## Testing a Custom Store (`runStoreConformance`)
+
+A store you write for rate limits, idempotency, cron locks or `@Cacheable` can run the same checks the built-in memory stores pass, including atomic `increment`, `claim` and `acquire` under concurrent calls:
+
+```typescript filename="tests/stores.test.ts"
+import { runStoreConformance } from 'exisjs/testing'
+
+runStoreConformance('redis', {
+  rateLimit: { create: () => redisRateLimitStore },
+  idempotency: { create: () => redisIdempotencyStore },
+  cronLock: { create: () => redisCronLock, destroy: () => redis.quit() },
+  cache: { create: () => redisCacheStore, ttlMs: 200 },
+})
+```
+
+Each test uses its own random keys, so the stores can share one database. `ttlMs` (default 100) sets the expiry tests' TTL. `testRateLimitStore`, `testIdempotencyStore`, `testCronLock` and `testCacheStore` run one suite each.
+
 ## Unit Testing Controllers & Middlewares
 
 For fast unit tests that do not require booting a full HTTP server pipeline, use `createMockRequest` and `createMockResponse`:

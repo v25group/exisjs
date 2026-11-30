@@ -50,6 +50,7 @@ import { ControllerRegistrar } from '../router/controller-registrar'
 import { CronManager } from '../cron/manager'
 import { withTimeout } from '../database/lifecycle'
 import { resolveTrustProxySetting } from './helpers/ip'
+import { setCacheStore } from '../middleware/cache-store'
 
 // Same-origin resources only, no plugins, cannot be framed. Pages that need
 // more (the /docs UI, the dev error page) send their own policy.
@@ -150,6 +151,7 @@ export class App<TRoutes extends Record<string, any> = {}> {
     this.explicitOptions = options
     this.options = mergeConfig(defaultConfig, options)
     this.options.trustProxy = resolveTrustProxySetting(options.trustProxy).value
+    this.applyCacheStore()
     this.router = new Router()
     this.ensureLogger()
 
@@ -164,6 +166,13 @@ export class App<TRoutes extends Record<string, any> = {}> {
     this.bootstrapper.onShutdown((signal) =>
       this.container.destroyLifecycle(signal)
     )
+  }
+
+  // @Cacheable is a decorator with no app at hand, so the configured store
+  // is set for the whole process. Only an explicit store replaces it.
+  private applyCacheStore() {
+    const store = this.options.cache && this.options.cache.store
+    if (store) setCacheStore(store)
   }
 
   private ensureLogger() {
@@ -845,6 +854,7 @@ export class App<TRoutes extends Record<string, any> = {}> {
         this.explicitOptions.trustProxy ?? fileConfig.trustProxy
       )
       this.options.trustProxy = trust.value
+      this.applyCacheStore()
 
       // Recreate logger now that the user's config has been loaded
       this._loggerCreated = false

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction, Handler } from '../types'
 import { HttpError } from '../error/errors'
+import { noteMemoryStore } from '../utils/memory-stores'
 
 export interface RateLimitOptions {
   windowMs?: number // How long to keep records of requests in memory
@@ -51,6 +52,10 @@ export interface RateLimitStore {
 export class MemoryRateLimitStore implements RateLimitStore {
   private hits = new Map<string, RateLimitHit>()
   private sweep?: NodeJS.Timeout
+
+  constructor() {
+    noteMemoryStore('rate limit')
+  }
 
   increment(key: string, windowMs: number): RateLimitHit {
     if (!this.sweep) {

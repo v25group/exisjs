@@ -6,6 +6,13 @@ import { NodeEngine } from './engines/node-engine'
 import { BunEngine } from './engines/bun-engine'
 import { UwsEngine } from './engines/uws-engine'
 import type { HttpEngine } from './engines/engine'
+import cluster from 'node:cluster'
+import {
+  notedMemoryStores,
+  warnMemoryStoresOnce,
+  type MemoryStoreKind,
+} from '../utils/memory-stores'
+import { cacheUsesMemoryStore } from '../middleware/cache-store'
 
 // Only present under the Bun runtime; typed locally so the file compiles without @types/bun
 declare const Bun: unknown
@@ -88,6 +95,7 @@ export class ServerBootstrapper {
     }
 
     this.app.applyBuiltins()
+    this.warnAboutMemoryStores()
 
     let port: number
     let host: string
@@ -128,6 +136,26 @@ export class ServerBootstrapper {
     }
 
     return this.engine.listen(port, host, options, onListen as any)
+  }
+
+  /**
+   * In production, says once which stores keep their state in this process.
+   * Routes and cron jobs are mounted by now, so only stores in use are named.
+   */
+  public warnAboutMemoryStores(): void {
+    if (process.env.NODE_ENV !== 'production') return
+    if (this.app.options.memoryStoreWarning === false) return
+    // One cluster worker speaks for all, as with the banner
+    if (cluster.isWorker && cluster.worker?.id !== 1) return
+
+    const noted = notedMemoryStores()
+    const kinds: MemoryStoreKind[] = []
+    if (noted.has('rate limit')) kinds.push('rate limit')
+    if (noted.has('idempotency')) kinds.push('idempotency')
+    const cron = this.app.cron
+    if (cron && !cron.lock && cron.getJobs().size > 0) kinds.push('cron lock')
+    if (cacheUsesMemoryStore()) kinds.push('cache')
+    warnMemoryStoresOnce(this.app.log, kinds)
   }
 
   public async printStartupBanner(boundPort?: number): Promise<void> {
