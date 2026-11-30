@@ -119,7 +119,7 @@ class Generator {
       const check = `${this.value(rule, v, fieldPath, false)}${r}=${v};`
       const missing = `E("missing","",[${fieldPath.join(',')}]);`
       const present = canBeAbsent
-        ? `if(${v}!==undefined){${check}}`
+        ? `if(${v}!==undefined&&${v}!==null){${check}}`
         : `if(${v}===undefined||${v}===null){${missing}}${check}`
       body += rule.nullable
         ? `if(${v}===null)${r}=null;else{${present}}`

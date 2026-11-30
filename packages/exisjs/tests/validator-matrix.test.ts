@@ -3,7 +3,8 @@
 // (x field kind and modifier form), against docs/content/validation.mdx:
 //
 //   none      missing -> error   null -> error   valid -> ok   invalid -> error
-//   optional  missing -> ok      null -> error
+//   optional  missing -> ok      null -> ok, key dropped (object field);
+//                                null -> error (array item)
 //   nullable  missing -> error   null -> ok
 //   nullish   missing -> ok      null -> ok
 //
@@ -98,6 +99,7 @@ function build(
 
 /** Whether the documented behaviour accepts the input */
 function accepts(container: Container, modifier: Modifier, input: Input) {
+  if (input === 'null' && dropsNull(container, modifier)) return true
   let m = modifier
   if (container === 'partial') {
     m = m === 'none' ? 'optional' : m === 'nullable' ? 'nullish' : m
@@ -112,6 +114,18 @@ function accepts(container: Container, modifier: Modifier, input: Input) {
     case 'null':
       return m === 'nullable' || m === 'nullish'
   }
+}
+
+/**
+ * In an object, an optional (not nullable) field treats `null` as not sent:
+ * the key is dropped. An array item can't be left out, so `null` is a value
+ * there and is rejected unless the item is nullable or nullish.
+ */
+function dropsNull(container: Container, modifier: Modifier): boolean {
+  if (container === 'array item') return false
+  return (
+    modifier === 'optional' || (container === 'partial' && modifier === 'none')
+  )
 }
 
 describe('validator matrix: container x modifier x input', () => {
@@ -135,10 +149,18 @@ describe('validator matrix: container x modifier x input', () => {
               if (!ok) return
               const out =
                 container === 'array item' ? result.data.f[0] : result.data.f
-              if (input === 'missing') expect(out).toBe(undefined)
+              if (
+                input === 'missing' ||
+                (input === 'null' && dropsNull(container, modifier))
+              )
+                expect(out).toBe(undefined)
               else expect(out).toEqual(value(kind, input))
-              if (container !== 'array item' && input === 'missing') {
-                // Left out stays left out: no `f: undefined` key appears
+              if (
+                container !== 'array item' &&
+                (input === 'missing' ||
+                  (input === 'null' && dropsNull(container, modifier)))
+              ) {
+                // Left out (or null, which counts as left out) stays left out: no `f: undefined` key appears
                 expect('f' in result.data).toBe(false)
               }
             })
@@ -167,4 +189,53 @@ describe('validator matrix: both validators agree on array holes', () => {
       expect(a.ok).toBe(modifier === 'optional' || modifier === 'nullish')
     })
   }
+})
+
+describe('validator matrix: generated and interpreted validators agree', () => {
+  for (const container of CONTAINERS) {
+    for (const kind of KINDS) {
+      for (const modifier of MODIFIERS) {
+        for (const input of INPUTS) {
+          it(`${container}, ${kind} ${modifier}, ${input}`, () => {
+            const { schema, data } = build(
+              container,
+              kind,
+              modifier,
+              'method',
+              input
+            )
+            const compiled = schema.getCompiledSchema()
+            const run = (fn: (d: any) => any) => {
+              try {
+                const out = fn(structuredClone(data))
+                return { ok: true, out, keys: Object.keys(out) }
+              } catch {
+                return { ok: false }
+              }
+            }
+            const a = run(generated(compiled, false))
+            const b = run(interpreted(compiled, false))
+            expect(a).toEqual(b)
+            expect(a.ok).toBe(accepts(container, modifier, input))
+          })
+        }
+      }
+    }
+  }
+
+  it('a default applies when an optional field is null', () => {
+    const engine: any = tex.object({
+      other: tex.string(),
+      f: tex.string().optional().default('d'),
+    })
+    const compiled = engine.getCompiledSchema()
+    const raw = engine.rawSchema
+    for (const fn of [
+      generated(compiled, false, raw),
+      interpreted(compiled, false, raw),
+    ]) {
+      expect(fn({ other: 'x', f: null }).f).toEqual('d')
+      expect(fn({ other: 'x' }).f).toEqual('d')
+    }
+  })
 })

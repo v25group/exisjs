@@ -98,7 +98,7 @@ Every method returns a new schema, so a field schema can be shared between objec
 
 The modifiers mean the same for array items: `tex.array(tex.string().nullable())` accepts `["a", null]`, and `tex.array(tex.string().optional())` accepts an `undefined` item (a JSON body has none; JSON sends `null`).
 
-An optional field that is not nullable rejects `null`, in an object and in an array alike: send `null` only to a `.nullable()` or `.nullish()` field.
+In an object, an optional field sent as `null` counts as not sent: the key is left out and a default applies. Use `.nullable()` or `.nullish()` to keep `null`. In an array, an optional item can't be `null` unless it is nullable or nullish, because a `null` item is a value, not a missing one.
 
 Nested object schemas take the same modifiers as methods: `.optional()`, `.nullable()` and `.nullish()`. A plain object literal is also a nested object:
 
