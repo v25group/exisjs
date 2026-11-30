@@ -4,6 +4,7 @@
 import { App } from '../src/server/app'
 import { controller, route } from '../src/router/index'
 import { tex } from '../src/validator/index'
+import type { TexEngine } from '../src/validator/engine'
 import { Body, Controller, Post } from '../src/decorators/index'
 import { createTestApp } from '../src/testing/client'
 import { describe, expect, it } from '../src/testing'
@@ -51,7 +52,7 @@ const blank = {
   items: [{ label: '' }],
 }
 
-const engines: [string, () => ReturnType<typeof tex.object>][] = [
+const engines: [string, () => TexEngine<any>][] = [
   ['generated', () => tex.object(fields())],
   ['interpreted', () => tex.object(interpretedFields())],
 ]
