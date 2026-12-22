@@ -8,10 +8,10 @@ Security fixes are released for the latest minor version. Before 1.0, upgrade to
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.9.x   | :white_check_mark: |
-| < 0.9   | :x:                |
+| 0.11.x  | :white_check_mark: |
+| < 0.11  | :x:                |
 
-This covers the packages published from this repository: `exisjs`, `create-exisjs`, `@exisjs/fetch` and `@exisjs/redis`.
+This covers the packages published from this repository, which are released together under one version number: `exisjs`, `@exisjs/cli`, `create-exisjs`, `@exisjs/fetch`, `@exisjs/redis` and `@exisjs/mongo`.
 
 ## Reporting a Vulnerability
 
