@@ -8,6 +8,7 @@ This directory contains the detailed release notes for every version of ExisJS, 
 changelog/
 ├── README.md               # This navigation guide
 ├── v0.11/                  # 0.11.x Release Series
+│   ├── v0.11.2.md          # JSON depth limit, dependency advisories, SECURITY.md
 │   ├── v0.11.1.md          # Empty env vars win over .env, onListen, blankStrings, release rehearsal
 │   └── v0.11.0.md          # trustProxy from the environment, boundary exports, errors that point at the app, onReady, quiet dev reloads, @exisjs/redis and @exisjs/mongo shared stores, db sync and seed, cron day fields (#104)
 ├── v0.10/                  # 0.10.x Release Series

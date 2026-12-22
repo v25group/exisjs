@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Type | Key Highlights | Detailed Notes |
 | :--- | :--- | :--- | :--- | :--- |
+| **`v0.11.2`** | 2026-12-22 | Patch: Security | A JSON body nested deeper than 100 levels answers `400 JSON_TOO_DEEP` before it is parsed (`jsonDepthLimit`): with `mongoSanitize()` such a body answered `500`; the unused `ws` dependency with a high advisory is gone and every dependency advisory is fixed; `SECURITY.md` names 0.11.x | [**Read v0.11.2 Notes →**](./changelog/v0.11/v0.11.2.md) |
 | **`v0.11.1`** | 2026-11-30 | Patch: Bug Fixes | An empty environment variable is no longer replaced by `.env` (a test sent real WhatsApp messages); production never reads `.env.development`; `EXIS_NO_ENV_FILE` / `--no-env-file`; `onListen(app, address)` after the banner; `validation.blankStrings` turns blank JSON strings into `null` or leaves them out; `safeParse` takes options; `isDevReload()`; no drain on dev reloads; a release rehearsal runs the packed packages in the example apps before every publish | [**Read v0.11.1 Notes →**](./changelog/v0.11/v0.11.1.md) |
 | **`v0.11.0`** | 2026-11-30 | Minor: Security, Errors, Shared Stores & DX | `TRUST_PROXY=true` no longer overrides the config and trusts every hop; `trustProxy: { hops, from }`; a route can't list a middleware its boundary exports (it ran for sibling folders); a JSON body keeps `""`; `onReady(app)` after databases connect; errors point at the app's own code, name database failures and print the cause; `exisjs dev` keeps one port, prints "ready" once the port is bound, and reloads quietly; `~` ranges between `exisjs` and `@exisjs/cli`; new `@exisjs/redis` and `@exisjs/mongo` with shared rate-limit, idempotency, cron-lock and cache stores; atomic `claim()` for idempotency and a `CacheStore`; `exisjs db sync` and `db seed`; named files from `exisjs generate`; cron day fields match like crontab and accept 7 (#104); one cron run per tick across instances; more `/metrics`; `@exisjs/fetch` at 0.11.0 | [**Read v0.11.0 Notes →**](./changelog/v0.11/v0.11.0.md) |
 | **`v0.10.3`** | 2026-11-13 | Patch: Bug Fixes & Security | `requestTimeout` (60 s) cuts off slow request bodies on Node.js, uWS and Bun; `inject()` returns `set-cookie` as an array; cron jobs more than 24.8 days away no longer run in a loop; monthly, yearly and weekly jobs no longer skip a period; failed jobs log their error; `exisjs dev` no longer restarts right after starting on Windows, reloads source folders named `reports` or `uploads`, waits for the port on restart, and writes errors to `dev-status.json` | [**Read v0.10.3 Notes →**](./changelog/v0.10/v0.10.3.md) |
@@ -44,7 +45,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## Current Release: [0.11.1] - 2026-11-30
+## Current Release: [0.11.2] - 2026-12-22
+
+> **Upgrade if your app uses `mongoSanitize()` or walks request bodies recursively.** A JSON body of about 400 KB, nested 200,000 levels deep, passed `bodyLimit` and overflowed the stack in every recursive walk; with `mongoSanitize()` each such request answered `500`. Upgrade with `npm install exisjs@0.11.2 @exisjs/cli@0.11.2 --save-exact`. Details in [**`changelog/v0.11/v0.11.2.md`**](./changelog/v0.11/v0.11.2.md).
+
+### Behaviour changes
+- A JSON body nested deeper than 100 levels is refused with `400` and the code `JSON_TOO_DEEP`. Set `jsonDepthLimit` to allow deeper bodies, or `false` to turn the check off.
+
+### Added
+- `jsonDepthLimit` in `exis.config.ts` (default `100`, MongoDB's own document limit); any value other than a whole number above 0 or `false` stops the start.
+
+### Fixed
+- Deeply nested JSON reached the prototype strip, `mongoSanitize()` and the app's own code, and overflowed the stack.
+- The repository root depended on `ws` 8.22.1 (high advisory), which nothing imports; removed. Example apps and dev tools updated past their advisories, and the pending Dependabot updates applied. `npm audit`: 0.
+- `SECURITY.md` named 0.9.x as supported; it now names 0.11.x and all six packages.
+
+## Previous Release: [0.11.1] - 2026-11-30
 
 > **Upgrade if you start the server with an empty variable to switch something off** (`KEY= node .exis/server/main.js`): the value in `.env` was used instead. Also if a production server runs where `.env.development` exists. Upgrade from 0.10.x with one command: `npm install exisjs@0.11.1 @exisjs/cli@0.11.1 --save-exact`. Details in [**`changelog/v0.11/v0.11.1.md`**](./changelog/v0.11/v0.11.1.md).
 
@@ -60,7 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The one-command upgrade from 0.10.x is first in the notes and in the CLI's hints; the "CLI not installed" hint installs it as a dev dependency.
 
-## Previous Release: [0.11.0] - 2026-11-30
+## [0.11.0] - 2026-11-30
 
 > **Upgrade if you set `TRUST_PROXY` or `EXIS_TRUST_PROXY`, if a `boundary.ts` exports a middleware that one route file imports, or if a cron job uses both a day of the month and a day of the week.** `TRUST_PROXY=true` overrode `trustProxy` in the config and let any client choose its own `req.ip`; an exported boundary middleware ran for sibling folders too. Both now stop the start with the fix. A cron such as `0 0 1 * MON` ran only when the 1st was a Monday, and `0 9 * * 1-7` threw (#104, reported by https://ucsbplse.github.io/ in #104). Running more than one instance? `@exisjs/redis` and `@exisjs/mongo` share rate limits, idempotency, cron locks and the cache. Details in [**`changelog/v0.11/v0.11.0.md`**](./changelog/v0.11/v0.11.0.md).
 
