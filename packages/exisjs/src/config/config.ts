@@ -2,6 +2,7 @@ import type { ExisConfig } from '../types'
 import path from 'node:path'
 import fs from 'node:fs'
 import { logger } from '../logger'
+import { DEFAULT_JSON_DEPTH_LIMIT } from '../server/helpers/json'
 
 // ─── defineConfig ─────────────────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ export const defaultConfig: ResolvedConfig = {
   helmet: { enabled: true },
   trustProxy: false,
   bodyLimit: 10 * 1024 * 1024,
+  jsonDepthLimit: DEFAULT_JSON_DEPTH_LIMIT as number | false,
   requestTimeout: 60_000,
   validation: { blankStrings: 'keep' },
   // Only an explicit NODE_ENV=development exposes error details; `exisjs dev` sets it
@@ -135,6 +137,14 @@ export function mergeConfig(
 
   result.port =
     typeof result.port === 'number' && !isNaN(result.port) ? result.port : 4000
+
+  // Fail loudly: a limit that silently does nothing is worse than none
+  const depth = result.jsonDepthLimit
+  if (depth !== false && !(Number.isInteger(depth) && depth > 0)) {
+    throw new Error(
+      `[ExisJS Config] jsonDepthLimit must be a whole number above 0, or false to turn the check off. Got ${JSON.stringify(depth)}.`
+    )
+  }
 
   return result
 }

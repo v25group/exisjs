@@ -258,7 +258,8 @@ export class RequestHandler {
       rawReq,
       res,
       this.app.options.trustProxy,
-      this.app.options.bodyLimit
+      this.app.options.bodyLimit,
+      this.app.options.jsonDepthLimit
     )
 
     res.req = req

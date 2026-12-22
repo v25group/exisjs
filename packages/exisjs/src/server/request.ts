@@ -2,7 +2,12 @@ import { IncomingMessage } from 'node:http'
 import type { Logger } from '../types'
 import type { ExisResponse } from './response'
 import { HttpError } from '../error/errors'
-import { secureJsonParse, stripPrototype } from './helpers/json'
+import {
+  DEFAULT_JSON_DEPTH_LIMIT,
+  JsonDepthError,
+  secureJsonParse,
+  stripPrototype,
+} from './helpers/json'
 import { parseCookies } from './helpers/cookie'
 import { FORM_URLENCODED, MULTIPART, mediaTypeOf } from './helpers/media-type'
 import { evaluatePreconditions, toHttpTime } from './helpers/conditional'
@@ -138,7 +143,8 @@ export class ExisRequest<
     public raw: IncomingMessage,
     public res: ExisResponse,
     private trustProxy: TrustProxy = false,
-    private bodyLimit = 10485760 // 10MB
+    private bodyLimit = 10485760, // 10MB
+    private jsonDepthLimit: number | false = DEFAULT_JSON_DEPTH_LIMIT
   ) {
     this._urlStr = raw.url ?? '/'
     this._qIdx = this._urlStr.indexOf('?')
@@ -316,9 +322,16 @@ export class ExisRequest<
       return this.body as unknown as T
     }
     try {
-      this.body = secureJsonParse(this.rawBody)
+      this.body = secureJsonParse(this.rawBody, this.jsonDepthLimit)
       return this.body as unknown as T
-    } catch {
+    } catch (err) {
+      if (err instanceof JsonDepthError) {
+        throw new HttpError(
+          `JSON body is nested deeper than ${err.limit} levels. Configure 'jsonDepthLimit' in 'exis.config.ts' to allow deeper bodies.`,
+          400,
+          'JSON_TOO_DEEP'
+        )
+      }
       throw new HttpError('Invalid JSON body', 400, 'INVALID_JSON')
     }
   }

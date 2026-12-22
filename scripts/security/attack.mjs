@@ -1067,20 +1067,39 @@ record(
       took < limitMs && res.status < 500 && res.status !== 0,
       `${took} ms, status ${res.status} ${res.error ?? ''}: ${short(res.text)}`
     )
+    return res
   }
+  // Refused before parsing (jsonDepthLimit), so no recursive walk (the
+  // prototype strip, mongoSanitize(), the validator, app code) sees it
+  const tooDeep = (name, res) =>
+    record(
+      G,
+      `${name} is refused as JSON_TOO_DEEP`,
+      res.status === 400 && res.json?.error?.code === 'JSON_TOO_DEEP',
+      `status ${res.status}: ${short(res.text)}`
+    )
   const reg = (body) =>
     anon.req('POST', '/auth/register', {
       body,
       headers: { 'content-type': 'application/json' },
     })
-  await timed('JSON nested 100,000 deep', () =>
-    reg(`${'['.repeat(100000)}${']'.repeat(100000)}`)
+  tooDeep(
+    'JSON nested 100,000 deep',
+    await timed('JSON nested 100,000 deep', () =>
+      reg(`${'['.repeat(100000)}${']'.repeat(100000)}`)
+    )
   )
-  await timed('JSON nested with a prototype key', () =>
-    reg(`{"__proto__":1,"a":${'['.repeat(100000)}${']'.repeat(100000)}}`)
+  tooDeep(
+    'JSON nested with a prototype key',
+    await timed('JSON nested with a prototype key', () =>
+      reg(`{"__proto__":1,"a":${'['.repeat(100000)}${']'.repeat(100000)}}`)
+    )
   )
-  await timed('JSON nested objects with a \\u escape', () =>
-    reg(`${'{"\\u0061":'.repeat(50000)}1${'}'.repeat(50000)}`)
+  tooDeep(
+    'JSON nested objects with a \\u escape',
+    await timed('JSON nested objects with a \\u escape', () =>
+      reg(`${'{"\\u0061":'.repeat(50000)}1${'}'.repeat(50000)}`)
+    )
   )
   const email = (value) =>
     anon.req('POST', '/auth/register', {

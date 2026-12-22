@@ -152,7 +152,7 @@ const data = await req.json<{ username: string }>()
 const { fields, files } = await req.formData()
 ```
 
-The body is read from the network once; these methods share the result. `req.buffer()` returns the bytes exactly as the client sent them, so binary payloads (images, protobuf, compressed or signed data) are safe. A body over `bodyLimit` makes these calls fail with `413 Payload Too Large`.
+The body is read from the network once; these methods share the result. `req.buffer()` returns the bytes exactly as the client sent them, so binary payloads (images, protobuf, compressed or signed data) are safe. A body over `bodyLimit` makes these calls fail with `413 Payload Too Large`, and a JSON body nested deeper than `jsonDepthLimit` (100 by default) makes `req.json()` fail with `400` and the code `JSON_TOO_DEEP`.
 
 ### Webhooks with `@RawBody()` (Class Controllers)
 
