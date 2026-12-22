@@ -175,6 +175,7 @@ The root configuration schema accepted by `exis.config.ts`:
 | `queue` | `{ driver?: 'memory', maxConcurrent?, maxQueue?, timeoutMs? }` | not set | Limits concurrent requests per process; extra requests wait, then get `503`. Unknown keys or another driver stop the start. |
 | `trustProxy` | `boolean \| number` | `false` | `true`: trust all proxy headers (`X-Forwarded-For`, `CF-Connecting-IP`, `True-Client-IP`, `X-Real-IP`). `N`: trust only the N closest hops in `X-Forwarded-For`, counting the socket peer; CDN headers are ignored. |
 | `bodyLimit` | `number` | `10485760` (10MB) | Maximum payload size in bytes for JSON and URL-encoded request bodies. |
+| `jsonDepthLimit` | `number \| false` | `100` | Deepest nesting of arrays and objects allowed in a JSON body; deeper bodies get `400` (`JSON_TOO_DEEP`). `false` turns the check off. |
 | `compression` | `boolean` | `false` | Enables gzip and Brotli response compression. |
 | `etag` | `boolean` | `false` | Weak ETags on successful GET/HEAD responses, and `304` for a matching `If-None-Match`. |
 | `debugRouting` | `boolean` | `false` | Logs the matched file-system route file and applied boundaries for every request. |

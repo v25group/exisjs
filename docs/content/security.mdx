@@ -490,7 +490,7 @@ What a new app sends and hides without extra code:
 | `/docs` | Sends its own policy allowing the Swagger UI assets from jsDelivr. The project template enables `/docs` outside production only |
 | Errors | Unexpected errors answer `INTERNAL_ERROR` without message or stack outside development |
 | Logs and validation errors | Credentials and connection strings are redacted (see [Errors](/docs/errors)) |
-| Request bodies | Malformed JSON is `400 INVALID_JSON`; `__proto__` / `constructor` keys are stripped |
+| Request bodies | Malformed JSON is `400 INVALID_JSON`; JSON nested deeper than `jsonDepthLimit` (100) is `400 JSON_TOO_DEEP`; `__proto__` / `constructor` keys are stripped |
 
 `tex.string({ preventSql: true, escapeHtml: true })` is input hygiene, not an injection defence: always use parameterised queries, and encode output for the context it is written to (HTML, SQL, shell).
 

@@ -188,6 +188,14 @@ export interface ExisConfig {
   errors?: import('../error/errors').ErrorHandlerOptions
   bodyLimit?: number // bytes, default 10mb
   /**
+   * How deeply arrays and objects may nest in a JSON body. Default `100`,
+   * MongoDB's own limit for a document. A deeper body is refused with `400`
+   * (`JSON_TOO_DEEP`) before it is parsed, so a small body nested thousands
+   * of levels deep can't overflow the stack in a recursive walk (validation,
+   * sanitizers, an app's own deep clone). `false` turns the check off.
+   */
+  jsonDepthLimit?: number | false
+  /**
    * Milliseconds a client has to send the whole request, headers and body.
    * Default `60_000`. A client that sends a body a few bytes at a time is
    * cut off after this, instead of holding a connection for Node's default
